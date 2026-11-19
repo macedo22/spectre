@@ -79,6 +79,7 @@ spectre_run_cmake() {
           -D MACHINE=Ocean2 \
           -D ENABLE_PARAVIEW=OFF \
           -D BOOTSTRAP_PY_DEPS=ON \
+          -D SPEC_ROOT=/home/almacedo/spec/spec \
           "$@" \
           $SPECTRE_HOME
 }
