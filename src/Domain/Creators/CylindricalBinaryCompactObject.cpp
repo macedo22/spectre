@@ -58,8 +58,11 @@ std::array<double, 3> rotate_from_z_to_x_axis(
                                                     Direction<3>::lower_xi()}},
       input);
 }
-std::array<double, 3> flip_about_xy_plane(const std::array<double, 3> input) {
-  return std::array<double, 3>{input[0], input[1], -input[2]};
+std::array<double, 3> rotate_about_y_axis(const std::array<double, 3> input) {
+  // A half-turn is needed before rotate_to_minus_x_axis so that the
+  // physical center agrees with the maps using rotate_to_x_axis.
+  // Reflecting only z would reverse the physical center's z-offset.
+  return std::array<double, 3>{-input[0], input[1], -input[2]};
 }
 }  // namespace
 
@@ -729,7 +732,7 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   add_endcap_to_list_of_maps(
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_z_axis),
       CoordinateMaps::UniformCylindricalEndcap(
-          flip_about_xy_plane(center_B_), flip_about_xy_plane(center_EB),
+          rotate_about_y_axis(center_B_), rotate_about_y_axis(center_EB),
           outer_radius_B_, radius_EB, -z_cut_EB_upper, -z_cut_CB_lower),
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_x_axis));
 
@@ -737,7 +740,7 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   add_side_to_list_of_maps(
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_z_axis),
       CoordinateMaps::UniformCylindricalSide(
-          flip_about_xy_plane(center_B_), flip_about_xy_plane(center_EB),
+          rotate_about_y_axis(center_B_), rotate_about_y_axis(center_EB),
           outer_radius_B_, radius_EB, -z_cut_EB_upper, -z_cut_EB_lower,
           -z_cut_CB_lower, -z_cutting_plane_),
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_x_axis));
@@ -746,8 +749,8 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   add_endcap_to_list_of_maps(
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_z_axis),
       CoordinateMaps::UniformCylindricalFlatEndcap(
-          flip_about_xy_plane(center_A_),
-          flip_about_xy_plane(center_cutting_plane), outer_radius_A_, radius_MB,
+          rotate_about_y_axis(center_A_),
+          rotate_about_y_axis(center_cutting_plane), outer_radius_A_, radius_MB,
           -z_cut_EA_lower),
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_x_axis));
   // MB Filled Cylinder
@@ -763,7 +766,7 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   add_endcap_to_list_of_maps(
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_z_axis),
       CoordinateMaps::UniformCylindricalEndcap(
-          flip_about_xy_plane(center_EB), make_array<3>(0.0), radius_EB,
+          rotate_about_y_axis(center_EB), make_array<3>(0.0), radius_EB,
           inner_radius_C, -z_cut_CB_lower, -z_cut_CB_upper),
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_x_axis));
 
@@ -771,7 +774,7 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   add_side_to_list_of_maps(
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_z_axis),
       CoordinateMaps::UniformCylindricalSide(
-          flip_about_xy_plane(center_EB), make_array<3>(0.0), radius_EB,
+          rotate_about_y_axis(center_EB), make_array<3>(0.0), radius_EB,
           inner_radius_C, -z_cut_CB_lower, -z_cutting_plane_, -z_cut_CB_upper,
           -z_cutting_plane_),
       CoordinateMaps::DiscreteRotation<3>(rotate_to_minus_x_axis));
