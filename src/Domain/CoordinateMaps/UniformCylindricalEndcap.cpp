@@ -488,9 +488,9 @@ std::optional<std::array<double, 3>> UniformCylindricalEndcap::inverse(
                  (square(center_two_[0] - center_one_[0]) +
                   square(center_two_[1] - center_one_[1])) -
              (target_coords[0] - center_one_[0]) *
-                 (center_two_[1] - center_one_[1]) -
+                 (center_two_[0] - center_one_[0]) -
              (target_coords[1] - center_one_[1]) *
-                 (center_two_[0] - center_one_[0])) -
+                 (center_two_[1] - center_one_[1])) -
         2.0 * temp *
             (-(1.0 - lambda_if_rhobar_is_unity) * radius_one_ * theta_max_one_ *
                  cos(theta_max_one_) -
@@ -529,9 +529,9 @@ std::optional<std::array<double, 3>> UniformCylindricalEndcap::inverse(
                  (square(center_two_[0] - center_one_[0]) +
                   square(center_two_[1] - center_one_[1])) -
              (target_coords[0] - center_one_[0]) *
-                 (center_two_[1] - center_one_[1]) -
+                 (center_two_[0] - center_one_[0]) -
              (target_coords[1] - center_one_[1]) *
-                 (center_two_[0] - center_one_[0])) -
+                 (center_two_[1] - center_one_[1])) -
         square((1.0 - lambda_if_rhobar_is_zero) * radius_one_ * theta_max_one_ +
                lambda_if_rhobar_is_zero * radius_two_ * theta_max_two_);
     return std::abs(first_term) / std::abs(second_term);
