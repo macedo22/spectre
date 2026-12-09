@@ -111,7 +111,9 @@ Matrix Fourier::interpolation_matrix(const size_t num_points,
     // matches the original collocation points
     bool row_has_match = false;
     for (size_t j = 0; j < num_points; j++) {
-      if (equal_within_roundoff(x_target, x_source[j])) {
+      const double angular_difference =
+          std::remainder(x_target - x_source[j], 2.0 * M_PI);
+      if (equal_within_roundoff(angular_difference, 0.0)) {
         result(i, j) = 1.0;
         for (size_t m = 0; m < j; ++m) {
           result(i, m) = 0.0;
