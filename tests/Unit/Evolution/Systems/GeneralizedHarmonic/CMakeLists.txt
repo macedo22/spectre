@@ -27,6 +27,8 @@ set(LIBRARY_SOURCES
   Test_DuDtTempTags.cpp
   Test_FilledSpherePowerMonitor.cpp
   Test_Fluxes.cpp
+  Test_ObserveSpecConstraints.cpp
+  Test_SpecConstraintNorms.cpp
   Test_SphericalShellPowerMonitor.cpp
   Test_System.cpp
   Test_Tags.cpp

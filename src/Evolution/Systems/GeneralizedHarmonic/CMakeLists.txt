@@ -13,6 +13,7 @@ spectre_target_sources(
   Constraints.cpp
   Equations.cpp
   FilledSpherePowerMonitor.cpp
+  SpecConstraintNorms.cpp
   SpectralFilter.cpp
   SphericalShellPowerMonitor.cpp
   TensorYlmTransforms.cpp
@@ -28,8 +29,10 @@ spectre_target_headers(
   Constraints.hpp
   DuDtTempTags.hpp
   Equations.hpp
+  Events/ObserveSpecConstraints.hpp
   FilledSpherePowerMonitor.hpp
   Initialize.hpp
+  SpecConstraintNorms.hpp
   SpectralFilter.hpp
   SphericalShellPowerMonitor.hpp
   System.hpp

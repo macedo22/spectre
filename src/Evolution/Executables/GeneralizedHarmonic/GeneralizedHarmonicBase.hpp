@@ -34,6 +34,7 @@
 #include "Evolution/Systems/GeneralizedHarmonic/BoundaryConditions/Factory.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/BoundaryCorrections/Factory.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Equations.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/Events/ObserveSpecConstraints.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Factory.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/SetPiAndPhiFromConstraints.hpp"
@@ -303,6 +304,13 @@ struct FactoryCreation : tt::ConformsTo<Options::protocols::FactoryCreation> {
           tmpl::flatten<tmpl::list<
               Events::Completion, Events::MonitorMemory<volume_dim>,
               typename detail::ObserverTags<volume_dim>::field_observations,
+              tmpl::conditional_t<
+                  volume_dim == 3,
+                  tmpl::list<gh::Events::ObserveSpecConstraints<
+                      typename detail::ObserverTags<volume_dim>::observe_fields,
+                      typename detail::ObserverTags<
+                          volume_dim>::non_tensor_compute_tags>>,
+                  tmpl::list<>>,
               Events::time_events<system>,
               dg::Events::ObserveTimeStepVolume<system>,
               dg::Events::ChangeFixedLtsRatio<volume_dim>>>>,

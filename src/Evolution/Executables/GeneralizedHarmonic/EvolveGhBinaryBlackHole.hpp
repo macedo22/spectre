@@ -64,6 +64,7 @@
 #include "Evolution/Systems/GeneralizedHarmonic/BoundaryCorrections/Factory.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Characteristics.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/Equations.hpp"
+#include "Evolution/Systems/GeneralizedHarmonic/Events/ObserveSpecConstraints.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Factory.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/Gauges.hpp"
 #include "Evolution/Systems/GeneralizedHarmonic/GaugeSourceFunctions/SetPiAndPhiFromConstraints.hpp"
@@ -509,6 +510,8 @@ struct EvolutionMetavars {
                 ah::Events::FindCommonHorizon<AhC, observe_fields,
                                               non_tensor_compute_tags>,
                 gh::bbh::Events::CheckConstraintThresholds,
+                gh::Events::ObserveSpecConstraints<observe_fields,
+                                                   non_tensor_compute_tags>,
                 intrp::Events::InterpolateWithoutInterpComponent<
                     3, BondiSachs, source_vars_no_deriv>,
                 intrp::Events::InterpolateWithoutInterpComponent<
