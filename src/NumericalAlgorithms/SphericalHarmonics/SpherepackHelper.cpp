@@ -8,8 +8,11 @@
 
 namespace ylm::Spherepack_detail {
 
-ConstStorage::ConstStorage(const size_t l_max, const size_t m_max)
-    : l_max_(l_max), m_max_(m_max) {
+ConstStorage::ConstStorage(const size_t l_max, const size_t m_max,
+                           const size_t number_of_phi_points)
+    : l_max_(l_max), m_max_(m_max),
+      n_phi_(number_of_phi_points == 0 ? 2 * m_max + 1
+                                     : number_of_phi_points) {
   point_spans_to_data_vector(true);
 }
 
@@ -20,13 +23,14 @@ ConstStorage::ConstStorage(const ConstStorage& rhs)
       phi(rhs.phi),
       storage_(rhs.storage_),
       l_max_(rhs.l_max_),
-      m_max_(rhs.m_max_) {
+      m_max_(rhs.m_max_), n_phi_(rhs.n_phi_) {
   point_spans_to_data_vector();
 }
 
 ConstStorage& ConstStorage::operator=(const ConstStorage& rhs) {
   l_max_ = rhs.l_max_;
   m_max_ = rhs.m_max_;
+  n_phi_ = rhs.n_phi_;
   work_interp_index = rhs.work_interp_index;
   quadrature_weights = rhs.quadrature_weights;
   theta = rhs.theta;
@@ -43,13 +47,14 @@ ConstStorage::ConstStorage(ConstStorage&& rhs)
       phi(std::move(rhs.phi)),
       storage_(std::move(rhs.storage_)),
       l_max_(rhs.l_max_),
-      m_max_(rhs.m_max_) {
+      m_max_(rhs.m_max_), n_phi_(rhs.n_phi_) {
   point_spans_to_data_vector();
 }
 
 ConstStorage& ConstStorage::operator=(ConstStorage&& rhs) {
   l_max_ = rhs.l_max_;
   m_max_ = rhs.m_max_;
+  n_phi_ = rhs.n_phi_;
   work_interp_index = std::move(rhs.work_interp_index);
   quadrature_weights = std::move(rhs.quadrature_weights);
   theta = std::move(rhs.theta);
@@ -66,7 +71,7 @@ void ConstStorage::point_spans_to_data_vector(const bool allocate) {
   // evaluated using unsigned ints instead of ints, it can underflow
   // and give a huge number.
   const auto n_theta = static_cast<int>(l_max_ + 1);
-  const auto n_phi = static_cast<int>(2 * m_max_ + 1);
+  const auto n_phi = static_cast<int>(n_phi_);
   const auto l1 = static_cast<int>(m_max_ + 1);
   const auto l2 = (n_theta + 1) / 2;
   const int int_work_size = n_phi + 15 + n_theta * (3 * (l1 + l2) - 2) +
@@ -89,7 +94,7 @@ void ConstStorage::point_spans_to_data_vector(const bool allocate) {
   // NOLINTNEXTLINE bugprone-misplaced-widening-cast
   const auto quad_work_size = static_cast<size_t>(n_theta * n_phi);
   const size_t theta_work_size = l_max_ + 1;
-  const size_t phi_work_size = 2 * m_max_ + 1;
+  const size_t phi_work_size = n_phi_;
   const auto interp_work_size =
       static_cast<size_t>(n_theta * l1 - l1 * (l1 - 1) / 2);
   const size_t interp_work_pmm_size = m_max_ + 1;

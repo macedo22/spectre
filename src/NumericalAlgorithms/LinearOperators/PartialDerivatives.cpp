@@ -521,7 +521,8 @@ void logical_partial_derivative(
     if constexpr (std::is_same_v<typename DataType::value_type, double>) {
       const Matrix& differentiation_matrix_xi =
           Spectral::differentiation_matrix(mesh.slice_through(0));
-      const auto& ylm = ylm::get_spherepack_cache(mesh.extents(1) - 1);
+      const auto& ylm =
+          ylm::get_spherepack_cache(mesh.extents(1) - 1, mesh.extents(2));
       for (size_t storage_index = 0; storage_index < u.size();
            ++storage_index) {
         const auto u_tensor_index = u.get_tensor_index(storage_index);

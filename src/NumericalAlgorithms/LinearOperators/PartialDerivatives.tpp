@@ -1526,7 +1526,8 @@ struct LogicalImpl<3, VariableTags, DerivativeTags> {
         u.number_of_grid_points();
     apply_matrix_in_first_dim(logical_partial_derivatives_of_u[0], u.data(),
                               differentiation_matrix_xi, deriv_size);
-    const auto& ylm = ylm::get_spherepack_cache(mesh.extents(1) - 1);
+    const auto& ylm =
+        ylm::get_spherepack_cache(mesh.extents(1) - 1, mesh.extents(2));
     for (size_t n = 0;
          n < Variables<DerivativeTags>::number_of_independent_components; ++n) {
       const size_t offset = n * u.number_of_grid_points();

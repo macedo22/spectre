@@ -238,7 +238,8 @@ void apply_tensor_ylm_filter(
         jac_grid_to_inertial,
     const ylm::TensorYlm::FilterMatrixHolder& filter_matrices,
     const size_t ell_max, const size_t radial_extents) {
-  const auto& ylm = ylm::get_spherepack_cache(ell_max);
+  const auto& ylm = ylm::get_spherepack_cache(
+      ell_max, gh_vars->number_of_grid_points() / radial_extents / (ell_max + 1));
   ASSERT(
       radial_extents * ylm.physical_size() == gh_vars->number_of_grid_points(),
       "Mismatch " << radial_extents * ylm.physical_size() << " must equal "

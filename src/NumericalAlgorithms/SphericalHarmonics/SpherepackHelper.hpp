@@ -17,7 +17,7 @@ namespace ylm::Spherepack_detail {
 /// and are re-used over and over again.
 class ConstStorage {
  public:
-  ConstStorage(const size_t l_max, const size_t m_max);
+  ConstStorage(size_t l_max, size_t m_max, size_t number_of_phi_points = 0);
   ~ConstStorage() = default;
   ConstStorage(const ConstStorage& rhs);
   ConstStorage& operator=(const ConstStorage& rhs);
@@ -40,6 +40,7 @@ class ConstStorage {
  private:
   size_t l_max_;
   size_t m_max_;
+  size_t n_phi_;
   void point_spans_to_data_vector(const bool allocate = false);
 };
 

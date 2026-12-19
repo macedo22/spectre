@@ -83,7 +83,7 @@ GhShellPowerMonitors gh_shell_power_monitors(
         "l_max = "
         << ell_max << " and m_max = " << m_max << ".");
   }
-  const auto& spherepack = ylm::get_spherepack_cache(ell_max);
+  const auto& spherepack = ylm::get_spherepack_cache(ell_max, mesh.extents(2));
 
   GhShellPowerMonitors result{};
   result.spacetime_metric[radial_monitor_index] =

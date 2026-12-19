@@ -62,13 +62,15 @@ namespace ylm {
 thread_local Spherepack_detail::MemoryPool Spherepack::memory_pool_ =
     Spherepack_detail::MemoryPool();
 
-Spherepack::Spherepack(const size_t l_max, const size_t m_max)
+Spherepack::Spherepack(const size_t l_max, const size_t m_max,
+                       const size_t number_of_phi_points)
     : l_max_{l_max},
       m_max_{m_max},
       n_theta_{n_theta_points(l_max_)},
-      n_phi_{n_phi_points(m_max_)},
+      n_phi_{number_of_phi_points == 0 ? n_phi_points(m_max_)
+                                      : number_of_phi_points},
       spectral_size_{spectral_size(l_max_, m_max_)},
-      storage_(l_max_, m_max_) {
+      storage_(l_max_, m_max_, n_phi_) {
   if (l_max_ < 2) {
     ERROR("Must use l_max>=2, not l_max=" << l_max_);
   }
@@ -78,6 +80,12 @@ Spherepack::Spherepack(const size_t l_max, const size_t m_max)
   if (m_max_ > l_max_) {
     ERROR("Must use m_max<=l_max, not l_max=" << l_max_
                                               << ", m_max=" << m_max_);
+  }
+  if (n_phi_ != 2 * m_max_ + 1 and
+      not(m_max_ == l_max_ and n_phi_ == 2 * m_max_ + 2)) {
+    ERROR("Spherepack requires n_phi = 2*m_max+1, or 2*m_max+2 when "
+          "m_max == l_max. Got l_max=" << l_max_ << ", m_max=" << m_max_
+                                     << ", n_phi=" << n_phi_);
   }
   calculate_collocation_points();
   fill_scalar_work_arrays();
@@ -939,7 +947,8 @@ DataVector Spherepack::prolong_or_restrict(const DataVector& spectral_coefs,
 }
 
 bool operator==(const Spherepack& lhs, const Spherepack& rhs) {
-  return lhs.l_max() == rhs.l_max() and lhs.m_max() == rhs.m_max();
+  return lhs.l_max() == rhs.l_max() and lhs.m_max() == rhs.m_max() and
+         lhs.physical_extents() == rhs.physical_extents();
 }
 
 bool operator!=(const Spherepack& lhs, const Spherepack& rhs) {

@@ -543,9 +543,13 @@ void project_spherical_harmonics(const gsl::not_null<double*> result_data,
                                  const size_t num_radial_points,
                                  const size_t l_max_source,
                                  const size_t l_max_target,
-                                 const bool operand_is_massive) {
-  const ylm::Spherepack& ylm_source = ylm::get_spherepack_cache(l_max_source);
-  const ylm::Spherepack& ylm_target = ylm::get_spherepack_cache(l_max_target);
+                                 const bool operand_is_massive,
+                                 const size_t n_phi_source,
+                                 const size_t n_phi_target) {
+  const ylm::Spherepack& ylm_source =
+      ylm::get_spherepack_cache(l_max_source, n_phi_source);
+  const ylm::Spherepack& ylm_target =
+      ylm::get_spherepack_cache(l_max_target, n_phi_target);
   const size_t source_points_per_component =
       num_radial_points * ylm_source.physical_size();
   const size_t target_points_per_component =
@@ -637,10 +641,13 @@ void project(const gsl::not_null<VectorType*> result, const VectorType& source,
              "the angular segment sizes must be Full.");
       const size_t l_max_source = source_mesh.extents(theta_dim) - 1;
       const size_t l_max_target = target_mesh.extents(theta_dim) - 1;
-      ASSERT(source_mesh.extents(theta_dim + 1) == 2 * l_max_source + 1 and
-                 target_mesh.extents(theta_dim + 1) == 2 * l_max_target + 1,
-             "Spherical-shell projection assumes m_max == l_max, i.e. "
-             "n_phi == 2 * l_max + 1.");
+      const size_t n_phi_source = source_mesh.extents(theta_dim + 1);
+      const size_t n_phi_target = target_mesh.extents(theta_dim + 1);
+      // Validate both meshes, including when no angular projection is needed.
+      ylm::get_spherepack_cache(l_max_source, n_phi_source);
+      ylm::get_spherepack_cache(l_max_target, n_phi_target);
+      const bool same_angular_mesh =
+          l_max_source == l_max_target and n_phi_source == n_phi_target;
       size_t num_radial_points = 1;
       if constexpr (Dim == 3) {
         // In 3D, project the radial dimension first
@@ -654,7 +661,7 @@ void project(const gsl::not_null<VectorType*> result, const VectorType& source,
           const auto radial_matrices =
               std::array{std::cref(radial_matrix), std::cref(identity),
                          std::cref(identity)};
-          if (l_max_source == l_max_target) {
+          if (same_angular_mesh) {
             // Only radial projection needed, write directly into `result`
             apply_matrices(result, radial_matrices, source,
                            source_mesh.extents());
@@ -665,17 +672,18 @@ void project(const gsl::not_null<VectorType*> result, const VectorType& source,
             project_spherical_harmonics(
                 make_not_null(result->data()), radially_projected.data(),
                 num_components, num_radial_points, l_max_source, l_max_target,
-                operand_is_massive);
+                operand_is_massive, n_phi_source, n_phi_target);
           }
           return;
         }
       }
-      if (l_max_source == l_max_target) {
+      if (same_angular_mesh) {
         *result = source;
       } else {
         project_spherical_harmonics(
             make_not_null(result->data()), source.data(), num_components,
-            num_radial_points, l_max_source, l_max_target, operand_is_massive);
+            num_radial_points, l_max_source, l_max_target, operand_is_massive,
+            n_phi_source, n_phi_target);
       }
       return;
     }

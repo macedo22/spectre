@@ -8,13 +8,24 @@
 
 #include "NumericalAlgorithms/SphericalHarmonics/Spherepack.hpp"
 #include "NumericalAlgorithms/SphericalHarmonics/SpherepackIterator.hpp"
+#include "Utilities/ErrorHandling/Error.hpp"
 #include "Utilities/StaticCache.hpp"
 
 namespace ylm {
-const Spherepack& get_spherepack_cache(const size_t l_max) {
-  static const auto spherepack_cache = make_static_cache<CacheRange<2, 151>>(
-      [](const size_t l) { return ylm::Spherepack(l, l); });
-  return spherepack_cache(l_max);
+const Spherepack& get_spherepack_cache(const size_t l_max,
+                                     const size_t number_of_phi_points) {
+  const size_t n_phi = number_of_phi_points == 0 ? 2 * l_max + 1
+                                               : number_of_phi_points;
+  if (n_phi != 2 * l_max + 1 and n_phi != 2 * l_max + 2) {
+    ERROR("Spherical-harmonic meshes require n_phi = 2*l_max+1 or "
+          "2*l_max+2. Got l_max=" << l_max << ", n_phi=" << n_phi);
+  }
+  static const auto spherepack_cache =
+      make_static_cache<CacheRange<2, 151>, CacheRange<0, 2>>(
+          [](const size_t l, const size_t extra_phi_point) {
+            return ylm::Spherepack(l, l, 2 * l + 1 + extra_phi_point);
+          });
+  return spherepack_cache(l_max, n_phi - (2 * l_max + 1));
 }
 
 const SphericalHarmonicModesByDegree& get_modes_by_degree_cache(

@@ -404,8 +404,30 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
           return BinaryCompactObject::InitialGridPoints::type{value};
         },
         initial_grid_points);
+    // Shell entries explicitly specify the collocation count in phi, rather
+    // than the (L_max, M_max) convention used by BinaryCompactObject.
+    if (const auto* grid_points_map = std::get_if<
+            std::unordered_map<std::string,
+                               std::variant<std::array<size_t, 3>,
+                                            std::array<size_t, 2>>>>(
+            &initial_grid_points)) {
+      for (const auto& [name, extents] : *grid_points_map) {
+        if (spherical_harmonic_shell_names.contains(name) and
+            not std::holds_alternative<std::array<size_t, 3>>(extents)) {
+          PARSE_ERROR(context, "Specify spherical-shell grid points for "
+                                   << name
+                                   << " as [radial_points, L_max, phi_points]. "
+                                      "The two-entry shorthand is not supported.");
+        }
+      }
+    } else if (not spherical_harmonic_shell_names.empty()) {
+      PARSE_ERROR(context,
+                  "Specify InitialGridPoints by block or group, with explicit "
+                  "[radial_points, L_max, phi_points] entries for spherical "
+                  "shells. A single global number cannot specify phi_points.");
+    }
     bco::validate_initial_grid_points(
-        context, bco_initial_grid_points, spherical_harmonic_shell_names,
+        context, bco_initial_grid_points, {},
         hollow_cylinder_names, filled_cylinder_names);
 
     initial_grid_points_ = bco::set_initial_grid_points(
@@ -472,22 +494,23 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
                         << " must have an odd number of angular grid points.");
       }
     } else if (name.find("Shell") != std::string::npos) {
-      // For spherical-harmonic shell blocks, initial_number_of_grid_points_
-      // stores {n_radial, l_max, m_max}. First validate that l_max == m_max,
-      // then convert (l_max, m_max) to the number of collocation points the
-      // spherical-harmonic basis uses in each angular direction.
+      // Shell entries are {n_radial, l_max, n_phi}. Only theta needs to be
+      // converted from a mode cutoff to a collocation count.
       const size_t l_max = gsl::at(gsl::at(initial_grid_points_, position), 1);
-      const size_t m_max = gsl::at(gsl::at(initial_grid_points_, position), 2);
-      if (l_max != m_max) {
+      const size_t n_phi = gsl::at(gsl::at(initial_grid_points_, position), 2);
+      if (l_max < 2 or l_max > 150) {
+        PARSE_ERROR(context, "Spherical-shell L_max must be between 2 and 150. "
+                                 << name << " has L_max=" << l_max);
+      }
+      if (n_phi != 2 * l_max + 1 and n_phi != 2 * l_max + 2) {
         PARSE_ERROR(context,
-                    "Spherical-harmonic shell blocks must have L_max = M_max. "
+                    "Spherical-shell phi_points must equal 2*L_max+1 or "
+                    "2*L_max+2. "
                     "Specify grid points for "
-                        << name << " as [radial_points, L_max].");
+                        << name << " as [radial_points, L_max, phi_points].");
       }
       initial_grid_points_[position][1] = ylm::Spherepack::n_theta_points(
           gsl::at(gsl::at(initial_grid_points_, position), 1));
-      initial_grid_points_[position][2] = ylm::Spherepack::n_phi_points(
-          gsl::at(gsl::at(initial_grid_points_, position), 2));
     }
   }
 

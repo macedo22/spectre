@@ -9,8 +9,11 @@
 namespace ylm {
 class Spherepack;
 
-/// Retrieves a cached Spherepack object with m_max equal to l_max
-const Spherepack& get_spherepack_cache(size_t l_max);
+/// Retrieves a cached Spherepack object with m_max equal to l_max.
+/// A zero phi extent selects 2*l_max+1; explicit extents can be 2*l_max+1
+/// or 2*l_max+2. The cache distinguishes the two collocation grids.
+const Spherepack& get_spherepack_cache(size_t l_max,
+                                     size_t number_of_phi_points = 0);
 
 /*!
  * \brief SPHEREPACK spectral offsets grouped by angular degree \f$\ell\f$.

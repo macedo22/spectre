@@ -117,6 +117,8 @@ std::array<std::reference_wrapper<const Matrix>, Dim> projection_matrices(
 /// `num_components` components each laid out with the radial dimension varying
 /// fastest. Uses Spherepack prolong/restrict. \see Spectral::project() for the
 /// higher-level interface to call this.
+/// Explicit phi extents select either 2*l_max+1 or 2*l_max+2 points;
+/// zero selects the default odd count.
 ///
 /// For non-massive operands this is the L2 (Galerkin) projection,
 /// $P_\mathrm{L2}$. For massive operands (`operand_is_massive == true`) the
@@ -131,7 +133,9 @@ void project_spherical_harmonics(gsl::not_null<double*> result_data,
                                  const double* source_data,
                                  size_t num_components,
                                  size_t num_radial_points, size_t l_max_source,
-                                 size_t l_max_target, bool operand_is_massive);
+                                 size_t l_max_target, bool operand_is_massive,
+                                 size_t n_phi_source = 0,
+                                 size_t n_phi_target = 0);
 
 /// @{
 /*!

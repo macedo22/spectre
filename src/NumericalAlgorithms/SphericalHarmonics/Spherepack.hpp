@@ -165,7 +165,10 @@ class Spherepack {
 
   /// Here l_max and m_max are the largest fully-represented l and m in
   /// the Ylm expansion.
-  Spherepack(size_t l_max, size_t m_max);
+  /// `number_of_phi_points == 0` selects the usual `2*m_max+1` points.
+  /// For `m_max == l_max`, `2*m_max+2` points are also supported, with
+  /// exactly the same retained spherical harmonics.
+  Spherepack(size_t l_max, size_t m_max, size_t number_of_phi_points = 0);
 
   /// The number of theta collocation points (Gauss-Legendre in
   /// \f$\cos\theta\f$) needed to represent all modes up to

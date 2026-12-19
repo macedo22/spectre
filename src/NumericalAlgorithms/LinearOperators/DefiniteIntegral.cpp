@@ -139,7 +139,8 @@ double definite_integral<3>(const DataVector& integrand, const Mesh<3>& mesh) {
       Spectral::quadrature_weights(sliced_meshes[0]).data();
   double result = 0.0;
   if (mesh.basis(1) == Spectral::Basis::SphericalHarmonic) {
-    const auto& ylm = ylm::get_spherepack_cache(mesh.extents(1) - 1);
+    const auto& ylm =
+        ylm::get_spherepack_cache(mesh.extents(1) - 1, mesh.extents(2));
     const size_t angular_size = ylm.physical_size();
     const std::vector<double>& w_ylm = ylm.integration_weights();
     for (size_t j = 0; j < angular_size; ++j) {

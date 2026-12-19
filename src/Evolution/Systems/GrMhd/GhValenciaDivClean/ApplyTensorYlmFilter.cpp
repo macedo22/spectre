@@ -51,7 +51,8 @@ void apply_tensor_ylm_filter(
   using valencia_grid_vars_list =
       grmhd::GhValenciaDivClean::filter_detail::valencia_grid_vars_list;
 
-  const auto& ylm = ylm::get_spherepack_cache(ell_max);
+  const auto& ylm = ylm::get_spherepack_cache(
+      ell_max, vars->number_of_grid_points() / radial_extents / (ell_max + 1));
   // vars_num_pts is called N in comments for brevity
   const size_t vars_num_pts = vars->number_of_grid_points();
   // temp_num_pts is called M in comments for brevity
