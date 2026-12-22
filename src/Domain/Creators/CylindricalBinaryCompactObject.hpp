@@ -301,11 +301,11 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
         std::unordered_map<std::string, std::variant<std::array<size_t, 3>,
                                                      std::array<size_t, 2>>>>;
     static constexpr Options::String help = {
-        "Initial number of grid points. Specify one of the following:"
-        "\n\t- a single number (only when there are no spherical shells)"
-        "\n\t- lists for blocks and/or block groups as follows:"
+        "Initial number of grid points. Specify lists for blocks and/or block "
+        "groups as follows:"
         "\n\t\t- [r, l_max, phi_points] for spherical shell blocks and groups,"
-        "\n\t\t  with 2 <= l_max <= 150 and phi_points = 2*l_max+1 or 2*l_max+2."
+        "\n\t\t  with phi_points = 2*l_max+1 or 2*l_max+2. The l_max cutoff"
+        "\n\t\t  must be within Spectral::limits for spherical harmonics."
         "\n\t\t  Theta has l_max+1 points; both choices retain the same modes."
         "\n\t\t  All three entries are required."
         "\n\t\t- [r, theta, z] for hollow cylinder blocks, where theta must be "

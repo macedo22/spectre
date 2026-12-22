@@ -113,11 +113,12 @@ void test_definite_integral_3d(const Mesh<3>& mesh) {
   }
 }
 
-void test_definite_integral_spherical_shell(const size_t n_r, const size_t L) {
+void test_definite_integral_spherical_shell(const size_t n_r, const size_t L,
+                                            const size_t extra_phi_point = 0) {
   CAPTURE(n_r);
   CAPTURE(L);
   const Mesh<3> mesh{
-      {n_r, L + 1, 2 * L + 1},
+      {n_r, L + 1, 2 * L + 1 + extra_phi_point},
       {Spectral::Basis::Legendre, Spectral::Basis::SphericalHarmonic,
        Spectral::Basis::SphericalHarmonic},
       {Spectral::Quadrature::Gauss, Spectral::Quadrature::Gauss,
@@ -387,6 +388,7 @@ SPECTRE_TEST_CASE("Unit.Numerical.LinearOperators.DefiniteIntegral",
   for (size_t n_r = 2; n_r < 5; ++n_r) {
     for (size_t L = 2; L < 9; ++L) {
       test_definite_integral_spherical_shell(n_r, L);
+      test_definite_integral_spherical_shell(n_r, L, 1);
     }
   }
 

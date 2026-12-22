@@ -164,6 +164,8 @@ void test_2d(const gsl::not_null<std::mt19937*> generator) {
           const size_t nth = random_extent(generator, basis[0], quadrature[0]);
           CHECK(is_valid_dg_mesh(
               Mesh<2>(std::array{nth, 2 * nth - 1}, basis, quadrature)));
+          CHECK(is_valid_dg_mesh(
+              Mesh<2>(std::array{nth, 2 * nth}, basis, quadrature)));
         } else if (basis == bases::disk) {
           const size_t nr = random_extent(generator, basis[0], quadrature[0]);
           CHECK(is_valid_dg_mesh(
@@ -334,6 +336,10 @@ void test_3d(const gsl::not_null<std::mt19937*> generator) {
           CHECK(is_valid_dg_mesh(Mesh<3>(
               std::array{random_extent(generator, basis[0], quadrature[0]), nth,
                          2 * nth - 1},
+              basis, quadrature)));
+          CHECK(is_valid_dg_mesh(Mesh<3>(
+              std::array{random_extent(generator, basis[0], quadrature[0]), nth,
+                         2 * nth},
               basis, quadrature)));
         } else if (basis == bases::full_sphere) {
           const size_t nr = random_extent(generator, basis[0], quadrature[0]);

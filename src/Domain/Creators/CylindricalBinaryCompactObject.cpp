@@ -38,6 +38,7 @@
 #include "Domain/Structure/ObjectLabel.hpp"
 #include "Domain/Structure/OrientationMap.hpp"
 #include "NumericalAlgorithms/RootFinding/QuadraticEquation.hpp"
+#include "NumericalAlgorithms/Spectral/Limits.hpp"
 #include "NumericalAlgorithms/SphericalHarmonics/Spherepack.hpp"
 #include "Options/ParseError.hpp"
 #include "Utilities/MakeArray.hpp"
@@ -420,7 +421,7 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
                                       "The two-entry shorthand is not supported.");
         }
       }
-    } else if (not spherical_harmonic_shell_names.empty()) {
+    } else {
       PARSE_ERROR(context,
                   "Specify InitialGridPoints by block or group, with explicit "
                   "[radial_points, L_max, phi_points] entries for spherical "
@@ -433,28 +434,6 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
     initial_grid_points_ = bco::set_initial_grid_points(
         expand_over_blocks, bco_initial_grid_points,
         spherical_harmonic_shell_names, filled_cylinder_names);
-    // If a global single-number p-refinement was used, post-process the
-    // expanded filled cylinder blocks to make the angular directions have the
-    // max number of spectral theta points for ZernikeB2.
-    if (std::holds_alternative<size_t>(initial_grid_points)) {
-      for (const auto& [name, position] : block_positions_) {
-        if (name.find("FilledCylinder") != std::string::npos) {
-          // note for ZernikeB2:
-          // radial_points = (theta_modes / 2) + 1 + (theta_modes % 2), so one
-          // could have odd or even theta_modes for the same radial_points.
-          // Choosing the even theta_modes for the same radial_points means:
-          //   theta_modes = 2 * (radial_points - 1)
-          //   theta_points = 2 * theta_modes + 1 = 4 * radial_modes - 3
-          // Choosing the odd theta_modes for the same radial_points means:
-          //   theta_modes = 2 * (radial_points - 2) + 1
-          //   theta_points = 2 * theta_modes + 1 = 4 * radial_modes - 5
-          // Here, we choose the even case to get one extra theta_mode out of
-          // radial_points.
-          initial_grid_points_[position][1] =
-              4 * gsl::at(gsl::at(initial_grid_points_, position), 0) - 3;
-        }
-      }
-    }
   } catch (const std::exception& error) {
     PARSE_ERROR(context, "Invalid 'InitialGridPoints': " << error.what());
   }
@@ -498,9 +477,14 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
       // converted from a mode cutoff to a collocation count.
       const size_t l_max = gsl::at(gsl::at(initial_grid_points_, position), 1);
       const size_t n_phi = gsl::at(gsl::at(initial_grid_points_, position), 2);
-      if (l_max < 2 or l_max > 150) {
-        PARSE_ERROR(context, "Spherical-shell L_max must be between 2 and 150. "
-                                 << name << " has L_max=" << l_max);
+      if (l_max < Spectral::limits::min_spherical_harmonic_mode or
+          l_max > Spectral::limits::max_spherical_harmonic_mode) {
+        PARSE_ERROR(context,
+                    "Spherical-shell L_max must be between "
+                        << Spectral::limits::min_spherical_harmonic_mode
+                        << " and "
+                        << Spectral::limits::max_spherical_harmonic_mode << ". "
+                        << name << " has L_max=" << l_max);
       }
       if (n_phi != 2 * l_max + 1 and n_phi != 2 * l_max + 2) {
         PARSE_ERROR(context,

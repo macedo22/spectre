@@ -25,7 +25,7 @@ void test() {
       limits::max(Basis::FiniteDifference, Quadrature::FaceCentered) == 42);
   static_assert(limits::max(Basis::SphericalHarmonic, Quadrature::Gauss) == 41);
   static_assert(
-      limits::max(Basis::SphericalHarmonic, Quadrature::Equiangular) == 81);
+      limits::max(Basis::SphericalHarmonic, Quadrature::Equiangular) == 82);
   static_assert(limits::max(Basis::Fourier, Quadrature::Equiangular) == 81);
   static_assert(limits::max(Basis::HalfFourier, Quadrature::Equiangular) == 41);
   static_assert(limits::max(Basis::ZernikeB1, Quadrature::GaussRadauUpper) ==
@@ -51,7 +51,7 @@ void test() {
   CHECK(limits::max(Basis::FiniteDifference, Quadrature::CellCentered) == 42);
   CHECK(limits::max(Basis::FiniteDifference, Quadrature::FaceCentered) == 42);
   CHECK(limits::max(Basis::SphericalHarmonic, Quadrature::Gauss) == 41);
-  CHECK(limits::max(Basis::SphericalHarmonic, Quadrature::Equiangular) == 81);
+  CHECK(limits::max(Basis::SphericalHarmonic, Quadrature::Equiangular) == 82);
   CHECK(limits::max(Basis::Fourier, Quadrature::Equiangular) == 81);
   CHECK(limits::max(Basis::ZernikeB1, Quadrature::GaussRadauUpper) == 21);
   CHECK(limits::max(Basis::ZernikeB2, Quadrature::GaussRadauUpper) == 21);

@@ -972,11 +972,12 @@ void test_partial_derivatives_3d(const Mesh<3>& mesh) {
 }
 
 template <typename VariableTags, typename GradientTags = VariableTags>
-void test_partial_derivatives_spherical_shell() {
+void test_partial_derivatives_spherical_shell(
+    const size_t extra_phi_point = 0) {
   const size_t L = 4;
   const size_t n_r = 4;
   const Mesh<3> mesh{
-      {n_r, L + 1, 2 * L + 1},
+      {n_r, L + 1, 2 * L + 1 + extra_phi_point},
       {Spectral::Basis::Legendre, Spectral::Basis::SphericalHarmonic,
        Spectral::Basis::SphericalHarmonic},
       {Spectral::Quadrature::Gauss, Spectral::Quadrature::Gauss,
@@ -2475,6 +2476,9 @@ SPECTRE_TEST_CASE("Unit.Numerical.LinearOperators.LogicalDerivs",
 SPECTRE_TEST_CASE("Unit.Numerical.LinearOperators.PartialDerivs",
                   "[NumericalAlgorithms][LinearOperators][Unit]") {
   test_partial_derivatives_spherical_shell<two_vars<DataVector, 3>>();
+  test_partial_derivatives_spherical_shell<two_vars<DataVector, 3>>(1);
+  test_partial_derivatives_spherical_shell<two_vars<DataVector, 3>,
+                                           one_var<DataVector, 3>>(1);
   test_partial_derivatives_spherical_shell<two_vars<DataVector, 3>,
                                            one_var<DataVector, 3>>();
   test_partial_derivatives_ball<two_vars<DataVector, 3>>();

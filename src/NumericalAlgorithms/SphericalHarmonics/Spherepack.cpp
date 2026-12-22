@@ -37,8 +37,8 @@ namespace ylm {
 //   therefore sin(m_max phi) might not be representable on the grid.
 // - The largest m that is fully represented by (n_theta,n_phi) is
 //   m_max_represented = std::min(n_theta-1,(n_phi-1)/2).
-// - Therefore, if n_phi is odd,  m_max = m_max_represented,
-//              if n_phi is even, m_max = m_max_represented+1.
+// - The two cutoffs differ for even n_phi only if the Nyquist mode n_phi/2
+//   is no greater than l_max.
 // - To remedy this situation, we choose Spherepack to take as arguments
 //   l_max and m_max, instead of n_theta and n_phi.
 //   We then choose
@@ -46,6 +46,9 @@ namespace ylm {
 //      n_phi   = 2*m_max+1
 //   This ensures that m_max = m_max_represented
 //   (as opposed to m_max = m_max_represented+1)
+//   We also allow n_phi = 2*l_max+2 when m_max == l_max. Its Nyquist mode
+//   l_max+1 lies above the retained modes, so all m <= l_max remain fully
+//   represented. This adds collocation points without changing the modes.
 //============================================================================
 
 // Need to initialize memory_pool_ here because it is static.  Note

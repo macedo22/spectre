@@ -121,6 +121,21 @@ block_names_and_groups(const bool include_inner_sphere_A,
   return std::make_pair(block_names, block_groups);
 }
 
+// Explicit equivalent of the former single-number grid specification.
+GridPointsMap uniform_grid_points(const size_t value, const bool inner_a,
+                                  const bool inner_b) {
+  GridPointsMap result;
+  for (const auto& name : block_names_and_groups(inner_a, inner_b).first) {
+    result[name] = std::array<size_t, 3>{
+        value, value,
+        name.find("Shell") != std::string::npos ? 2 * value + 1 : value};
+    if (name.find("FilledCylinder") != std::string::npos) {
+      result[name] = std::array<size_t, 3>{value, 4 * value - 3, value};
+    }
+  }
+  return result;
+}
+
 static constexpr int precision = std::numeric_limits<double>::max_digits10;
 
 std::string stringize(const double t) {
@@ -203,7 +218,8 @@ std::string create_option_string(
         const std::string sphere_one_more =
             is_h_refinement
                 ? get_output(value + 1)
-                : "[" + get_output(value + 1) + "," + get_output(value) + "]";
+                : "[" + get_output(value + 1) + "," + get_output(value) + "," +
+                      get_output(2 * value + 2) + "]";
         const std::string cyl_one_more =
             "[" + get_output(value) + "," + get_output(value + 1) + "]";
         std::string result{};
@@ -213,14 +229,25 @@ std::string create_option_string(
           result += "\n    InnerB: " + cyl_one_more;
           if (include_inner_sphere_A) {
             result += "\n    InnerSphereA: " +
-                      (is_h_refinement ? get_output(value) : same);
+                      (is_h_refinement
+                           ? get_output(value)
+                           : "[" + get_output(value) + "," + get_output(value) +
+                                 "," + get_output(2 * value + 1) + "]");
           }
           if (include_inner_sphere_B) {
             result += "\n    InnerSphereB: " + sphere_one_more;
           }
           result += "\n    OuterSphere: " + sphere_one_more;
-        } else {
+        } else if (is_h_refinement) {
           result = " " + get_output(value);
+        } else {
+          for (const auto& [name, points] : uniform_grid_points(
+                   value, include_inner_sphere_A, include_inner_sphere_B)) {
+            const auto& extents = std::get<std::array<size_t, 3>>(points);
+            result += "\n    " + name + ": [" + get_output(extents[0]) + "," +
+                      get_output(extents[1]) + "," + get_output(extents[2]) +
+                      "]";
+          }
         }
         return result;
       };
@@ -554,8 +581,9 @@ void test_parse_errors() {
       Catch::Matchers::ContainsSubstring("We expect |x_A| <= |x_B|"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
-          {{4.0, 0.0, 0.0}}, {-4.0, 0.0, 0.0}, 1.0, 1.0, 1_st, 3_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt,
+          {{4.0, 0.0, 0.0}}, {-4.0, 0.0, 0.0}, 1.0, 1.0, 1_st,
+          uniform_grid_points(3, false, false), OuterSphereOptions{25.0},
+          std::nullopt, std::nullopt,
           TimeDepOptions{
               0.0, std::nullopt,
               domain::creators::time_dependent_options::RotationMapOptions<
@@ -603,15 +631,21 @@ void test_parse_errors() {
   // InitialGridPoints
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
-          {{2.0, 0.05, 0.0}}, {-3.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 4_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          {{2.0, 0.05, 0.0}}, {-3.0, 0.05, 0.0}, 1.0, 0.4, 1_st,
+          uniform_grid_points(4, false, false), OuterSphereOptions{25.0},
+          std::nullopt, std::nullopt, std::nullopt,
           create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("odd number of angular grid points"));
+  // Keep all other blocks valid so this test is independent of the order in
+  // which the creator validates the blocks.
+  auto too_few_radial_points = uniform_grid_points(3, false, false);
+  too_few_radial_points["EAFilledCylinder"] = std::array<size_t, 3>{1, 1, 3};
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
-          {{2.0, 0.05, 0.0}}, {-3.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 1_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          create_inner_boundary_condition(), create_outer_boundary_condition()),
+          {{2.0, 0.05, 0.0}}, {-3.0, 0.05, 0.0}, 1.0, 0.4, 1_st,
+          too_few_radial_points, OuterSphereOptions{25.0}, std::nullopt,
+          std::nullopt, std::nullopt, create_inner_boundary_condition(),
+          create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
           "must have more than 2 radial grid points"));
   CHECK_THROWS_WITH(
@@ -620,7 +654,7 @@ void test_parse_errors() {
           GridPointsMap{{"Outer", std::array<size_t, 3>{3, 15, 5}},
                         {"InnerA", std::array<size_t, 2>{3, 5}},
                         {"InnerB", std::array<size_t, 2>{3, 5}},
-                        {"OuterSphere", std::array<size_t, 2>{3, 6}}},
+                        {"OuterSphere", std::array<size_t, 3>{3, 6, 13}}},
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
           create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
@@ -660,14 +694,16 @@ make_initial_grid_points(const size_t initial_value,
       initial_map;
 
   const std::array<size_t, 2> same{initial_value, initial_value};
-  const std::array<size_t, 2> sphere_one_more{initial_value + 1, initial_value};
+  const std::array<size_t, 3> sphere_one_more{initial_value + 1, initial_value,
+                                              2 * initial_value + 2};
   const std::array<size_t, 2> cyl_one_more{initial_value, initial_value + 1};
 
   initial_map["Outer"] = cyl_one_more;
   initial_map["InnerA"] = same;
   initial_map["InnerB"] = cyl_one_more;
   if (include_inner_sphere_A) {
-    initial_map["InnerSphereA"] = same;
+    initial_map["InnerSphereA"] = std::array<size_t, 3>{
+        initial_value, initial_value, 2 * initial_value + 1};
   }
   if (include_inner_sphere_B) {
     initial_map["InnerSphereB"] = sphere_one_more;
@@ -759,7 +795,8 @@ void test_cylindrical_bbh() {
       initial_grid_points = make_initial_grid_points(
           grid_points, include_inner_sphere_A, include_inner_sphere_B);
     } else {
-      initial_grid_points = grid_points;
+      initial_grid_points = uniform_grid_points(
+          grid_points, include_inner_sphere_A, include_inner_sphere_B);
     }
 
     CylBCO cyl_binary_compact_object{};
@@ -808,7 +845,7 @@ void test_initial_extents_and_refinement() {
   const bool include_inner_sphere_B = true;
   const double outer_radius = 100.0;
 
-  // Set h and p refinement globally with one number
+  // Set uniform h and p refinement, specifying shell phi counts explicitly.
   const size_t global_refinement = 1;
   const size_t global_grid_points = 13;
 
@@ -824,9 +861,9 @@ void test_initial_extents_and_refinement() {
       GridPointsMap{{"InnerA", std::array<size_t, 2>{5, 7}},
                     {"InnerB", std::array<size_t, 3>{7, 23, 9}},
                     {"Outer", std::array<size_t, 2>{9, 11}},
-                    {"InnerSphereA", std::array<size_t, 2>{4, 6}},
-                    {"InnerSphereB", std::array<size_t, 2>{6, 8}},
-                    {"OuterSphere", std::array<size_t, 2>{8, 10}}};
+                    {"InnerSphereA", std::array<size_t, 3>{4, 6, 13}},
+                    {"InnerSphereB", std::array<size_t, 3>{6, 8, 18}},
+                    {"OuterSphere", std::array<size_t, 3>{8, 10, 22}}};
 
   const OuterSphereOptions outer_sphere_options{outer_radius};
   const std::optional<InnerSphere> inner_sphere_A =
@@ -842,9 +879,9 @@ void test_initial_extents_and_refinement() {
   const auto cbco_global_creator =
       domain::creators::CylindricalBinaryCompactObject(
           center_A, center_B, radius_A, radius_B, global_refinement,
-          global_grid_points, outer_sphere_options, inner_sphere_A,
-          inner_sphere_B, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition());
+          uniform_grid_points(global_grid_points, true, true),
+          outer_sphere_options, inner_sphere_A, inner_sphere_B, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition());
   const std::vector<std::array<size_t, 3>> global_initial_refinement_levels =
       cbco_global_creator.initial_refinement_levels();
   const std::vector<std::array<size_t, 3>> global_initial_extents =
@@ -895,15 +932,15 @@ void test_initial_extents_and_refinement() {
       expected_extents_from_global = {{13, ylm::Spherepack::n_theta_points(13),
                                        ylm::Spherepack::n_phi_points(13)}};
       expected_refinement_from_local = {{1, 0, 0}};
-      expected_extents_from_local = {{6, ylm::Spherepack::n_theta_points(8),
-                                      ylm::Spherepack::n_phi_points(8)}};
+      expected_extents_from_local = {
+          {6, ylm::Spherepack::n_theta_points(8), 18}};
     } else if (block_groups.at("OuterSphere").contains(block_name_global)) {
       expected_refinement_from_global = {{1, 0, 0}};
       expected_extents_from_global = {{13, ylm::Spherepack::n_theta_points(13),
                                        ylm::Spherepack::n_phi_points(13)}};
       expected_refinement_from_local = {{2, 0, 0}};
-      expected_extents_from_local = {{8, ylm::Spherepack::n_theta_points(10),
-                                      ylm::Spherepack::n_phi_points(10)}};
+      expected_extents_from_local = {
+          {8, ylm::Spherepack::n_theta_points(10), 22}};
     } else if (block_groups.at("InnerA").contains(block_name_global)) {
       expected_refinement_from_global = {{1, 0, 1}};
       expected_refinement_from_local = {{1, 0, 1}};

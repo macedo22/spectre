@@ -37,7 +37,7 @@ static constexpr size_t max_i1_polynomial_mode = 20;
 /// - \f$N+1\f$ for Basis::Legendre, Basis::Chebyshev and Basis::ZernikeB1
 /// - \f$2N+2\f$ for Basis::FiniteDifference as for DG-subcell
 ///   \f$n_{FD} = 2 n_{DG}\f$ for Quadrature::FaceCentered
-/// - \f$(L+1, 2L+1)\f$ for Basis::SphericalHarmonic
+/// - \f$(L+1, 2L+2)\f$ for Basis::SphericalHarmonic (odd or even phi sampling)
 /// - \f$2M+1\f$ for Basis::Fourier
 /// - \f$(M/2 + 1, 2M+1)\f$ for Basis::ZernikeB2
 /// - \f$(L/2 + 1, L+1, 2L+1)\f$ for Basis::ZernikeB3
@@ -54,7 +54,8 @@ constexpr size_t max(const Basis basis, const Quadrature quadrature) {
     if (quadrature == Quadrature::Gauss) {
       return max_spherical_harmonic_mode + 1;
     } else if (quadrature == Quadrature::Equiangular) {
-      return 2 * max_spherical_harmonic_mode + 1;
+      return 2 * max_spherical_harmonic_mode +
+             (basis == Basis::SphericalHarmonic ? 2 : 1);
     } else if (quadrature == Quadrature::GaussRadauUpper) {
       return max_spherical_harmonic_mode / 2 + 1;
     }

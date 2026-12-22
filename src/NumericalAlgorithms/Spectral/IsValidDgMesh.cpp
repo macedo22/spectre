@@ -54,7 +54,8 @@ bool is_valid_dg_mesh(const Mesh<Dim>& mesh) {
             if (bases[1] == Basis::SphericalHarmonic and
                 quadrature == Quadrature::Gauss and
                 quadratures[1] == Quadrature::Equiangular and
-                extents[1] == 2 * extents[0] - 1) {
+                (extents[1] == 2 * extents[0] - 1 or
+                 extents[1] == 2 * extents[0])) {
               break;
             } else {
               return false;
@@ -74,7 +75,8 @@ bool is_valid_dg_mesh(const Mesh<Dim>& mesh) {
             if (bases[2] == Basis::SphericalHarmonic and
                 quadrature == Quadrature::Gauss and
                 quadratures[2] == Quadrature::Equiangular and
-                extents[2] == 2 * extents[1] - 1 and
+                (extents[2] == 2 * extents[1] - 1 or
+                 extents[2] == 2 * extents[1]) and
                 (bases[0] == Basis::Legendre or bases[0] == Basis::Chebyshev)) {
               break;
             } else {
