@@ -249,6 +249,28 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
     static constexpr Options::String help = {"Options for InnerSphereB."};
   };
 
+  struct ZCutEAUpper {
+    using type = Options::Auto<double>;
+    static constexpr Options::String help = {
+        "Signed cut position shared by EACylinder and EAFilledCylinder on "
+        "the inner A sphere. This is internal z, equal to grid-frame x. "
+        "Auto uses CenterA[0] + 0.7 * the outer radius of InnerSphereA "
+        "(or RadiusA without InnerSphereA). The cut must satisfy the cylinder "
+        "maps' polar-angle and plane-separation bounds. This does not change "
+        "the C cuts."};
+  };
+
+  struct ZCutEBUpper {
+    using type = Options::Auto<double>;
+    static constexpr Options::String help = {
+        "Signed cut position shared by EBCylinder and EBFilledCylinder on "
+        "the inner B sphere. This is internal z, equal to grid-frame x, "
+        "before the B-side reflection. Auto uses CenterB[0] - 0.7 * the "
+        "outer radius of InnerSphereB (or RadiusB without InnerSphereB). "
+        "The cut must satisfy the cylinder maps' polar-angle and "
+        "plane-separation bounds. This does not change the C cuts."};
+  };
+
   struct OuterSphereOptions {
    public:
     static constexpr Options::String help = {"Options for OuterSphere."};
@@ -361,8 +383,8 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
   template <typename Metavariables>
   using options = tmpl::append<
       tmpl::list<CenterA, CenterB, RadiusA, RadiusB, InitialRefinement,
-                 InitialGridPoints, OuterSphere, InnerSphereA, InnerSphereB,
-                 TimeDependentMaps>,
+                 InitialGridPoints, OuterSphere, ZCutEAUpper, ZCutEBUpper,
+                 InnerSphereA, InnerSphereB, TimeDependentMaps>,
       tmpl::conditional_t<
           domain::BoundaryConditions::has_boundary_conditions_base_v<
               typename Metavariables::system>,
@@ -387,6 +409,8 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
       const typename InitialRefinement::type& initial_refinement,
       const typename InitialGridPoints::type& initial_grid_points,
       typename OuterSphere::type outer_sphere,
+      std::optional<double> z_cut_ea_upper = std::nullopt,
+      std::optional<double> z_cut_eb_upper = std::nullopt,
       std::optional<InnerSphere> inner_sphere_A = std::nullopt,
       std::optional<InnerSphere> inner_sphere_B = std::nullopt,
       std::optional<bco::TimeDependentMapOptions<true>> time_dependent_options =
@@ -447,6 +471,8 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
   double radius_B_{};
   double outer_radius_A_{};
   double outer_radius_B_{};
+  double z_cut_ea_upper_{};
+  double z_cut_eb_upper_{};
   typename std::vector<std::array<size_t, 3>> initial_refinement_{};
   typename std::vector<std::array<size_t, 3>> initial_grid_points_{};
   typename OuterSphere::type outer_sphere_{};

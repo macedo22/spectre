@@ -74,6 +74,8 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
     const typename InitialRefinement::type& initial_refinement,
     const typename InitialGridPoints::type& initial_grid_points,
     typename OuterSphere::type outer_sphere,
+    const std::optional<double> z_cut_ea_upper,
+    const std::optional<double> z_cut_eb_upper,
     std::optional<InnerSphere> inner_sphere_A,
     std::optional<InnerSphere> inner_sphere_B,
     std::optional<bco::TimeDependentMapOptions<true>> time_dependent_options,
@@ -222,6 +224,61 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
                 "distance to the cutting plane: outer radius = "
                     << outer_radius_B_ << ", distance to cutting plane = "
                     << std::abs(z_cutting_plane_ - center_B_[2]));
+  }
+
+  z_cut_ea_upper_ =
+      z_cut_ea_upper.value_or(center_A_[2] + 0.7 * outer_radius_A_);
+  z_cut_eb_upper_ =
+      z_cut_eb_upper.value_or(center_B_[2] - 0.7 * outer_radius_B_);
+
+  // The shared cut must satisfy both the endcap and side-map restrictions.
+  // The side map's supported polar-angle range, (0.15*pi, 0.4*pi), is the
+  // stricter of the two. Check in release builds as well as debug builds.
+  const auto check_cut = [&context](const char* option, const double cut,
+                                    const double center, const double radius,
+                                    const double outward_sign) {
+    const double outward_fraction = outward_sign * (cut - center) / radius;
+    if (not std::isfinite(cut) or
+        not(outward_fraction > std::cos(0.4 * M_PI) and
+            outward_fraction < std::cos(0.15 * M_PI))) {
+      PARSE_ERROR(
+          context,
+          option << " must place the cut at a polar angle "
+                    "strictly between 0.15*pi and 0.4*pi from "
+                    "the outward pole. The signed cut must lie "
+                    "strictly between "
+                 << center + outward_sign * radius * std::cos(0.4 * M_PI)
+                 << " and "
+                 << center + outward_sign * radius * std::cos(0.15 * M_PI)
+                 << "; got " << cut << ".");
+    }
+  };
+  check_cut("ZCutEAUpper", z_cut_ea_upper_, center_A_[2], outer_radius_A_, 1.0);
+  check_cut("ZCutEBUpper", z_cut_eb_upper_, center_B_[2], outer_radius_B_,
+            -1.0);
+
+  // Keep the inner cut sufficiently separated from the fixed cut on the E
+  // sphere, as required by UniformCylindricalEndcap. The latter also joins the
+  // C cylinders and is not controlled by these options.
+  const double center_ea_z = cut_spheres_offset_factor_ * center_A_[2];
+  const double center_eb_z = cut_spheres_offset_factor_ * center_B_[2];
+  const double radius_mb = std::abs(center_eb_z - z_cutting_plane_);
+  const double radius_ea =
+      std::hypot(center_ea_z - z_cutting_plane_, radius_mb);
+  const double radius_eb = std::sqrt(2.0) * radius_mb;
+  const double cut_ca =
+      z_cutting_plane_ + 1.6 * (center_ea_z - z_cutting_plane_);
+  const double cut_cb =
+      z_cutting_plane_ + 1.6 * (center_eb_z - z_cutting_plane_);
+  if (z_cut_ea_upper_ > cut_ca - 0.04 * radius_ea) {
+    PARSE_ERROR(context, "ZCutEAUpper must be <= "
+                             << cut_ca - 0.04 * radius_ea
+                             << " to leave room before the fixed CA cut.");
+  }
+  if (z_cut_eb_upper_ < cut_cb + 0.04 * radius_eb) {
+    PARSE_ERROR(context, "ZCutEBUpper must be >= "
+                             << cut_cb + 0.04 * radius_eb
+                             << " to leave room before the fixed CB cut.");
   }
 
   // Add SphereE blocks if necessary.  Note that
@@ -407,18 +464,18 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
         initial_grid_points);
     // Shell entries explicitly specify the collocation count in phi, rather
     // than the (L_max, M_max) convention used by BinaryCompactObject.
-    if (const auto* grid_points_map = std::get_if<
-            std::unordered_map<std::string,
-                               std::variant<std::array<size_t, 3>,
-                                            std::array<size_t, 2>>>>(
+    if (const auto* grid_points_map = std::get_if<std::unordered_map<
+            std::string,
+            std::variant<std::array<size_t, 3>, std::array<size_t, 2>>>>(
             &initial_grid_points)) {
       for (const auto& [name, extents] : *grid_points_map) {
         if (spherical_harmonic_shell_names.contains(name) and
             not std::holds_alternative<std::array<size_t, 3>>(extents)) {
-          PARSE_ERROR(context, "Specify spherical-shell grid points for "
-                                   << name
-                                   << " as [radial_points, L_max, phi_points]. "
-                                      "The two-entry shorthand is not supported.");
+          PARSE_ERROR(context,
+                      "Specify spherical-shell grid points for "
+                          << name
+                          << " as [radial_points, L_max, phi_points]. "
+                             "The two-entry shorthand is not supported.");
         }
       }
     } else {
@@ -427,9 +484,9 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
                   "[radial_points, L_max, phi_points] entries for spherical "
                   "shells. A single global number cannot specify phi_points.");
     }
-    bco::validate_initial_grid_points(
-        context, bco_initial_grid_points, {},
-        hollow_cylinder_names, filled_cylinder_names);
+    bco::validate_initial_grid_points(context, bco_initial_grid_points, {},
+                                      hollow_cylinder_names,
+                                      filled_cylinder_names);
 
     initial_grid_points_ = bco::set_initial_grid_points(
         expand_over_blocks, bco_initial_grid_points,
@@ -663,7 +720,7 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   // which isn't defined in https://arxiv.org/abs/1206.3015 (because the
   // maps are different).  We choose this plane to make the maps
   // less extreme.
-  const double z_cut_EA_upper = center_A_[2] + 0.7 * outer_radius_A_;
+  const double z_cut_EA_upper = z_cut_ea_upper_;
   // z_cut_EA_lower is the lower z_plane position for the EA endcap,
   // which isn't defined in https://arxiv.org/abs/1206.3015 (because the
   // maps are different).  We choose this plane to make the maps
@@ -727,7 +784,7 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
   // maps are different).  We choose this plane to make the maps
   // less extreme.  Note here that 'upper' means 'closer to z=-infinity'
   // because we are on the -z side of the cutting plane.
-  const double z_cut_EB_upper = center_B_[2] - 0.7 * outer_radius_B_;
+  const double z_cut_EB_upper = z_cut_eb_upper_;
   // z_cut_EB_lower is the lower z_plane position for the EB endcap,
   // which isn't defined in https://arxiv.org/abs/1206.3015 (because the
   // maps are different).  We choose this plane to make the maps
@@ -1049,9 +1106,9 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
            "Expected block to be a cylindrical block with the substring "
            "'Cylinder'.");
 
-    const auto cyl_topology = block_name.find("Filled") != std::string::npos ?
-        domain::topologies::full_cylinder :
-        domain::topologies::cylindrical_shell;
+    const auto cyl_topology = block_name.find("Filled") != std::string::npos
+                                  ? domain::topologies::full_cylinder
+                                  : domain::topologies::cylindrical_shell;
     blocks.emplace_back(std::move(coordinate_maps[j]), j,
                         std::move(inner_neighbors[j]), block_name,
                         cyl_topology);
