@@ -170,7 +170,9 @@ std::string create_option_string(
     const double inner_radius_objectA, const double inner_radius_objectB,
     const double outer_radius,
     const std::optional<double> z_cut_ea_upper = std::nullopt,
-    const std::optional<double> z_cut_eb_upper = std::nullopt) {
+    const std::optional<double> z_cut_eb_upper = std::nullopt,
+    const std::optional<double> z_cut_ca_lower = std::nullopt,
+    const std::optional<double> z_cut_cb_lower = std::nullopt) {
   const std::string time_dependence{
       add_time_dependence ? ("  TimeDependentMaps:\n"
                              "    GridCenters:\n"
@@ -282,6 +284,10 @@ std::string create_option_string(
          (z_cut_ea_upper.has_value() ? stringize(*z_cut_ea_upper) : "Auto") +
          "\n  ZCutEBUpper: " +
          (z_cut_eb_upper.has_value() ? stringize(*z_cut_eb_upper) : "Auto") +
+         "\n  ZCutCALower: " +
+         (z_cut_ca_lower.has_value() ? stringize(*z_cut_ca_lower) : "Auto") +
+         "\n  ZCutCBLower: " +
+         (z_cut_cb_lower.has_value() ? stringize(*z_cut_cb_lower) : "Auto") +
          "\n" + "\n  InitialRefinement:" +
          initial_structure(true, with_additional_outer_radial_refinement, 0) +
          "\n  InitialGridPoints:" +
@@ -510,14 +516,14 @@ void test_parse_errors() {
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{1.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("OuterRadius is too small"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt,
-          InnerSphere{0.9, Distribution::Linear},
+          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, InnerSphere{0.9, Distribution::Linear},
           InnerSphere{1.0, Distribution::Linear}, std::nullopt,
           create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
@@ -525,8 +531,8 @@ void test_parse_errors() {
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt,
-          InnerSphere{1.5, Distribution::Logarithmic},
+          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, InnerSphere{1.5, Distribution::Logarithmic},
           InnerSphere{0.3, Distribution::Logarithmic}, std::nullopt,
           create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
@@ -534,8 +540,8 @@ void test_parse_errors() {
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-2.0, 0.05, 0.0}, 1.0, 1.0, 1_st, 3_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt,
-          InnerSphere{2.1, Distribution::Logarithmic},
+          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, InnerSphere{2.1, Distribution::Logarithmic},
           InnerSphere{1.0, Distribution::Logarithmic}, std::nullopt,
           create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
@@ -543,8 +549,8 @@ void test_parse_errors() {
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-2.0, 0.05, 0.0}, 1.0, 1.0, 1_st, 3_st,
-          OuterSphereOptions{25.0}, std::nullopt, std::nullopt,
-          InnerSphere{1.0, Distribution::Inverse},
+          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, InnerSphere{1.0, Distribution::Inverse},
           InnerSphere{2.1, Distribution::Inverse}, std::nullopt,
           create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
@@ -553,54 +559,55 @@ void test_parse_errors() {
       domain::creators::CylindricalBinaryCompactObject(
           {{-2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
           "The x-coordinate of the input CenterA is expected to be positive"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
           "The x-coordinate of the input CenterB is expected to be negative"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, -1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("RadiusA and RadiusB are expected "
                                          "to be positive"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, -0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("RadiusA and RadiusB are expected "
                                          "to be positive"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 0.15, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
           "RadiusA should not be smaller than RadiusB"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-1.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("We expect |x_A| <= |x_B|"));
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{4.0, 0.0, 0.0}}, {-4.0, 0.0, 0.0}, 1.0, 1.0, 1_st,
           uniform_grid_points(3, false, false), OuterSphereOptions{25.0},
-          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt,
           TimeDepOptions{
               0.0, std::nullopt,
               domain::creators::time_dependent_options::RotationMapOptions<
@@ -615,7 +622,8 @@ void test_parse_errors() {
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(),
           std::make_unique<TestHelpers::domain::BoundaryConditions::
                                TestPeriodicBoundaryCondition<3>>()),
       Catch::Matchers::ContainsSubstring("Cannot have periodic boundary "
@@ -624,35 +632,38 @@ void test_parse_errors() {
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt,
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
           std::make_unique<TestHelpers::domain::BoundaryConditions::
                                TestPeriodicBoundaryCondition<3>>(),
           create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("Cannot have periodic boundary "
                                          "conditions with a binary domain"));
-  CHECK_THROWS_WITH(domain::creators::CylindricalBinaryCompactObject(
-                        {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st,
-                        3_st, OuterSphereOptions{25.0}, std::nullopt,
-                        std::nullopt, std::nullopt, std::nullopt, std::nullopt,
-                        nullptr, create_outer_boundary_condition()),
-                    Catch::Matchers::ContainsSubstring(
-                        "Must specify either both inner and outer boundary "
-                        "conditions or neither."));
-  CHECK_THROWS_WITH(domain::creators::CylindricalBinaryCompactObject(
-                        {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st,
-                        3_st, OuterSphereOptions{25.0}, std::nullopt,
-                        std::nullopt, std::nullopt, std::nullopt, std::nullopt,
-                        create_inner_boundary_condition(), nullptr),
-                    Catch::Matchers::ContainsSubstring(
-                        "Must specify either both inner and outer boundary "
-                        "conditions or neither."));
+  CHECK_THROWS_WITH(
+      domain::creators::CylindricalBinaryCompactObject(
+          {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
+          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt, nullptr,
+          create_outer_boundary_condition()),
+      Catch::Matchers::ContainsSubstring(
+          "Must specify either both inner and outer boundary "
+          "conditions or neither."));
+  CHECK_THROWS_WITH(
+      domain::creators::CylindricalBinaryCompactObject(
+          {{2.0, 0.05, 0.0}}, {-5.0, 0.05, 0.0}, 1.0, 0.4, 1_st, 3_st,
+          OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), nullptr),
+      Catch::Matchers::ContainsSubstring(
+          "Must specify either both inner and outer boundary "
+          "conditions or neither."));
   // InitialGridPoints
   CHECK_THROWS_WITH(
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-3.0, 0.05, 0.0}, 1.0, 0.4, 1_st,
           uniform_grid_points(4, false, false), OuterSphereOptions{25.0},
           std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
-          create_inner_boundary_condition(), create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, create_inner_boundary_condition(),
+          create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring("odd number of angular grid points"));
   // Keep all other blocks valid so this test is independent of the order in
   // which the creator validates the blocks.
@@ -662,8 +673,9 @@ void test_parse_errors() {
       domain::creators::CylindricalBinaryCompactObject(
           {{2.0, 0.05, 0.0}}, {-3.0, 0.05, 0.0}, 1.0, 0.4, 1_st,
           too_few_radial_points, OuterSphereOptions{25.0}, std::nullopt,
-          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
-          create_inner_boundary_condition(), create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, create_inner_boundary_condition(),
+          create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
           "must have more than 2 radial grid points"));
   CHECK_THROWS_WITH(
@@ -674,8 +686,8 @@ void test_parse_errors() {
                         {"InnerB", std::array<size_t, 2>{3, 5}},
                         {"OuterSphere", std::array<size_t, 3>{3, 6, 13}}},
           OuterSphereOptions{25.0}, std::nullopt, std::nullopt, std::nullopt,
-          std::nullopt, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition()),
+          std::nullopt, std::nullopt, std::nullopt, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition()),
       Catch::Matchers::ContainsSubstring(
           "(4 * num_r_points - 3) >= num_theta_points"));
 }
@@ -833,6 +845,8 @@ void test_cylindrical_bbh() {
         OuterSphereOptions{outer_radius},
         std::nullopt,
         std::nullopt,
+        std::nullopt,
+        std::nullopt,
         inner_sphere_A,
         inner_sphere_B,
         std::move(time_dep_opts),
@@ -901,9 +915,9 @@ void test_initial_extents_and_refinement() {
       domain::creators::CylindricalBinaryCompactObject(
           center_A, center_B, radius_A, radius_B, global_refinement,
           uniform_grid_points(global_grid_points, true, true),
-          outer_sphere_options, std::nullopt, std::nullopt, inner_sphere_A,
-          inner_sphere_B, std::nullopt, create_inner_boundary_condition(),
-          create_outer_boundary_condition());
+          outer_sphere_options, std::nullopt, std::nullopt, std::nullopt,
+          std::nullopt, inner_sphere_A, inner_sphere_B, std::nullopt,
+          create_inner_boundary_condition(), create_outer_boundary_condition());
   const std::vector<std::array<size_t, 3>> global_initial_refinement_levels =
       cbco_global_creator.initial_refinement_levels();
   const std::vector<std::array<size_t, 3>> global_initial_extents =
@@ -916,8 +930,9 @@ void test_initial_extents_and_refinement() {
       domain::creators::CylindricalBinaryCompactObject(
           center_A, center_B, radius_A, radius_B, local_refinement,
           local_grid_points, outer_sphere_options, std::nullopt, std::nullopt,
-          inner_sphere_A, inner_sphere_B, std::nullopt,
-          create_inner_boundary_condition(), create_outer_boundary_condition());
+          std::nullopt, std::nullopt, inner_sphere_A, inner_sphere_B,
+          std::nullopt, create_inner_boundary_condition(),
+          create_outer_boundary_condition());
   const std::vector<std::array<size_t, 3>> local_initial_refinement_levels =
       cbco_local_creator.initial_refinement_levels();
   const std::vector<std::array<size_t, 3>> local_initial_extents =
@@ -1031,6 +1046,8 @@ void test_e_cylinder_cuts() {
                     OuterSphereOptions{30.0},
                     cut_a,
                     cut_b,
+                    std::nullopt,
+                    std::nullopt,
                     inner,
                     inner};
     };
@@ -1100,11 +1117,212 @@ void test_e_cylinder_cuts() {
     if (inner_shells) {
       // Within the angular bounds, but too close to the fixed C cuts.
       CHECK_THROWS_WITH(create(4.0 + 0.88 * radius, std::nullopt),
-                        Catch::Matchers::ContainsSubstring("fixed CA cut"));
+                        Catch::Matchers::ContainsSubstring("CA cut"));
       CHECK_THROWS_WITH(create(std::nullopt, -4.0 - 0.88 * radius),
-                        Catch::Matchers::ContainsSubstring("fixed CB cut"));
+                        Catch::Matchers::ContainsSubstring("CB cut"));
     }
   }
+}
+void test_shared_ec_cuts() {
+  const std::array<double, 3> center_a{{4.0, 0.05, 0.0}};
+  const std::array<double, 3> center_b{{-4.0, 0.05, 0.0}};
+  const double e_center = 0.99 * center_a[0];
+  const double e_radius = std::sqrt(2.0) * e_center;
+  const double auto_a = 1.6 * e_center;
+  const double auto_b = -auto_a;
+  for (const bool inner_shells : {false, true}) {
+    const double inner_radius = inner_shells ? 2.5 : 1.0;
+    const auto create =
+        [&](const std::optional<double> cut_a,
+            const std::optional<double> cut_b,
+            const std::optional<double> inner_cut_a = std::nullopt,
+            const std::optional<double> inner_cut_b = std::nullopt) {
+          const auto inner = inner_shells
+                                 ? std::optional<InnerSphere>{InnerSphere{
+                                       std::nullopt, Distribution::Logarithmic}}
+                                 : std::nullopt;
+          return CylBCO{center_a,
+                        center_b,
+                        1.0,
+                        1.0,
+                        0_st,
+                        uniform_grid_points(3, inner_shells, inner_shells),
+                        OuterSphereOptions{30.0},
+                        inner_cut_a,
+                        inner_cut_b,
+                        cut_a,
+                        cut_b,
+                        inner,
+                        inner};
+        };
+    const auto automatic = create(std::nullopt, std::nullopt).create_domain();
+    CHECK(automatic == create(auto_a, auto_b).create_domain());
+
+    // Independent overrides, then both together. The last case makes the
+    // outer E cuts symmetric about their own sphere centers (not the entire
+    // E cylinders, whose inner and outer spheres have different centers).
+    for (const auto& [cut_a, cut_b] :
+         std::array<std::pair<std::optional<double>, std::optional<double>>, 4>{
+             {{7.5, std::nullopt},
+              {std::nullopt, -7.8},
+              {7.5, -7.8},
+              {2.0 * e_center, -2.0 * e_center}}}) {
+      CAPTURE(inner_shells, cut_a, cut_b);
+      const auto creator = create(cut_a, cut_b);
+      const auto domain =
+          TestHelpers::domain::creators::test_domain_creator(creator, false);
+      TestHelpers::domain::creators::test_creation(
+          create_option_string(false, false, false, inner_shells, inner_shells,
+                               Distribution::Logarithmic,
+                               Distribution::Logarithmic, false, center_a,
+                               center_b, 1.0, 1.0, 30.0, std::nullopt,
+                               std::nullopt, cut_a, cut_b),
+          creator, false);
+      CHECK(creator.initial_extents() ==
+            create(std::nullopt, std::nullopt).initial_extents());
+      CHECK(creator.initial_refinement_levels() ==
+            create(std::nullopt, std::nullopt).initial_refinement_levels());
+
+      for (size_t i = 0; i < domain.blocks().size(); ++i) {
+        const auto& block = domain.blocks()[i];
+        const auto& name = block.name();
+        const bool changed_a =
+            cut_a.has_value() and
+            (name == "EACylinder" or name == "EAFilledCylinder" or
+             name == "CACylinder" or name == "CAFilledCylinder");
+        const bool changed_b =
+            cut_b.has_value() and
+            (name == "EBCylinder" or name == "EBFilledCylinder" or
+             name == "CBCylinder" or name == "CBFilledCylinder");
+        CHECK((block.stationary_map() ==
+               automatic.blocks()[i].stationary_map()) ==
+              not(changed_a or changed_b));
+
+        // Changing the shared E/C cuts leaves the E blocks' inner spherical
+        // surfaces pointwise unchanged, not just the rim's x coordinate.
+        if (name == "EACylinder" or name == "EBCylinder" or
+            name == "EAFilledCylinder" or name == "EBFilledCylinder") {
+          const bool filled = name.find("Filled") != std::string::npos;
+          const bool side_a =
+              name == "EACylinder" or name == "EAFilledCylinder";
+          for (const double phi : {0.3, 1.2, 4.5}) {
+            const tnsr::I<double, 3, Frame::BlockLogical> point{
+                {{filled ? 0.4 : -1.0, phi,
+                  filled ? (side_a ? -1.0 : 1.0) : 0.3}}};
+            CHECK_ITERABLE_APPROX(
+                block.stationary_map()(point),
+                automatic.blocks()[i].stationary_map()(point));
+          }
+        }
+      }
+
+      // All four maps on each side must meet at the requested shared rim.
+      for (const bool side_a : {true, false}) {
+        const std::string e_prefix = side_a ? "EA" : "EB";
+        const std::string c_prefix = side_a ? "CA" : "CB";
+        const double sign = side_a ? 1.0 : -1.0;
+        const double cut =
+            side_a ? cut_a.value_or(auto_a) : cut_b.value_or(auto_b);
+        for (const double phi : {0.3, 1.2, 4.5}) {
+          std::optional<tnsr::I<double, 3, Frame::Inertial>> shared_point{};
+          size_t number_of_matches = 0;
+          for (const auto& block : domain.blocks()) {
+            const auto& name = block.name();
+            const bool is_e = name == e_prefix + "Cylinder" or
+                              name == e_prefix + "FilledCylinder";
+            const bool is_c = name == c_prefix + "Cylinder" or
+                              name == c_prefix + "FilledCylinder";
+            if (not(is_e or is_c)) {
+              continue;
+            }
+            ++number_of_matches;
+            const bool filled = name.find("Filled") != std::string::npos;
+            const tnsr::I<double, 3, Frame::BlockLogical> rim{
+                {{(filled or is_e) ? 1.0 : -1.0, phi,
+                  (filled and is_c) ? -sign : sign}}};
+            const auto mapped = block.stationary_map()(rim);
+            CHECK(get<0>(mapped) == approx(cut));
+            if (shared_point.has_value()) {
+              CHECK_ITERABLE_APPROX(mapped, *shared_point);
+            } else {
+              shared_point = mapped;
+            }
+            const auto inverse = block.stationary_map().inverse(mapped);
+            REQUIRE(inverse.has_value());
+            CHECK_ITERABLE_APPROX(*inverse, rim);
+          }
+          CHECK(number_of_matches == 4);
+        }
+      }
+    }
+
+    // Both types of cut can be set together without changing either option's
+    // meaning. Include parsing and full domain checks for this combination.
+    const double inner_cut_a = 4.0 + 0.8 * inner_radius;
+    const double inner_cut_b = -4.0 - 0.6 * inner_radius;
+    const auto combined = create(7.5, -7.8, inner_cut_a, inner_cut_b);
+    TestHelpers::domain::creators::test_domain_creator(combined, false);
+    TestHelpers::domain::creators::test_creation(
+        create_option_string(false, false, false, inner_shells, inner_shells,
+                             Distribution::Logarithmic,
+                             Distribution::Logarithmic, false, center_a,
+                             center_b, 1.0, 1.0, 30.0, inner_cut_a, inner_cut_b,
+                             7.5, -7.8),
+        combined, false);
+
+    for (const double fraction : {-1.0, 0.0, 0.2, 0.95, 1.0, 1.1,
+                                  std::numeric_limits<double>::infinity(),
+                                  std::numeric_limits<double>::quiet_NaN()}) {
+      CHECK_THROWS_WITH(create(e_center + fraction * e_radius, std::nullopt),
+                        Catch::Matchers::ContainsSubstring("ZCutCALower"));
+      CHECK_THROWS_WITH(create(std::nullopt, -e_center - fraction * e_radius),
+                        Catch::Matchers::ContainsSubstring("ZCutCBLower"));
+    }
+    if (inner_shells) {
+      // Within the shared cut's angular bounds but too close to the inner cut.
+      CHECK_THROWS_WITH(create(5.9, std::nullopt),
+                        Catch::Matchers::ContainsSubstring("ZCutCALower"));
+      CHECK_THROWS_WITH(create(std::nullopt, -5.9),
+                        Catch::Matchers::ContainsSubstring("ZCutCBLower"));
+    }
+  }
+
+  // Unequal objects put the central cutting plane away from zero. Check the
+  // Auto formulas and custom cuts in this geometry as well.
+  const std::array<double, 3> unequal_center_b{{-5.0, 0.05, 0.0}};
+  const auto create_unequal = [&](const std::optional<double> cut_a,
+                                  const std::optional<double> cut_b) {
+    const InnerSphere inner{std::nullopt, Distribution::Logarithmic};
+    return CylBCO{center_a,
+                  unequal_center_b,
+                  1.0,
+                  0.8,
+                  0_st,
+                  uniform_grid_points(3, true, true),
+                  OuterSphereOptions{30.0},
+                  std::nullopt,
+                  std::nullopt,
+                  cut_a,
+                  cut_b,
+                  inner,
+                  inner};
+  };
+  const double xi = center_a[0] / (center_a[0] - unequal_center_b[0]);
+  const double central_cut =
+      0.99 * ((1.0 - xi) * unequal_center_b[0] + xi * center_a[0]);
+  CHECK(create_unequal(std::nullopt, std::nullopt).create_domain() ==
+        create_unequal(
+            central_cut + 1.6 * (0.99 * center_a[0] - central_cut),
+            central_cut + 1.6 * (0.99 * unequal_center_b[0] - central_cut))
+            .create_domain());
+  const auto unequal = create_unequal(8.5, -8.5);
+  TestHelpers::domain::creators::test_domain_creator(unequal, false);
+  TestHelpers::domain::creators::test_creation(
+      create_option_string(false, false, false, true, true,
+                           Distribution::Logarithmic, Distribution::Logarithmic,
+                           false, center_a, unequal_center_b, 1.0, 0.8, 30.0,
+                           std::nullopt, std::nullopt, 8.5, -8.5),
+      unequal, false);
 }
 }  // namespace
 
@@ -1115,4 +1333,5 @@ SPECTRE_TEST_CASE("Unit.Domain.Creators.CylindricalBinaryCompactObject",
   test_cylindrical_bbh();
   test_parse_errors();
   test_e_cylinder_cuts();
+  test_shared_ec_cuts();
 }

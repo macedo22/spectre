@@ -76,6 +76,8 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
     typename OuterSphere::type outer_sphere,
     const std::optional<double> z_cut_ea_upper,
     const std::optional<double> z_cut_eb_upper,
+    const std::optional<double> z_cut_ca_lower,
+    const std::optional<double> z_cut_cb_lower,
     std::optional<InnerSphere> inner_sphere_A,
     std::optional<InnerSphere> inner_sphere_B,
     std::optional<bco::TimeDependentMapOptions<true>> time_dependent_options,
@@ -257,28 +259,95 @@ CylindricalBinaryCompactObject::CylindricalBinaryCompactObject(
   check_cut("ZCutEBUpper", z_cut_eb_upper_, center_B_[2], outer_radius_B_,
             -1.0);
 
-  // Keep the inner cut sufficiently separated from the fixed cut on the E
-  // sphere, as required by UniformCylindricalEndcap. The latter also joins the
-  // C cylinders and is not controlled by these options.
+  // Resolve the shared E/C cuts once so all four adjoining maps use the
+  // same value. The original formulas are retained for Auto.
   const double center_ea_z = cut_spheres_offset_factor_ * center_A_[2];
   const double center_eb_z = cut_spheres_offset_factor_ * center_B_[2];
   const double radius_mb = std::abs(center_eb_z - z_cutting_plane_);
   const double radius_ea =
       std::hypot(center_ea_z - z_cutting_plane_, radius_mb);
   const double radius_eb = std::sqrt(2.0) * radius_mb;
-  const double cut_ca =
-      z_cutting_plane_ + 1.6 * (center_ea_z - z_cutting_plane_);
-  const double cut_cb =
-      z_cutting_plane_ + 1.6 * (center_eb_z - z_cutting_plane_);
-  if (z_cut_ea_upper_ > cut_ca - 0.04 * radius_ea) {
-    PARSE_ERROR(context, "ZCutEAUpper must be <= "
-                             << cut_ca - 0.04 * radius_ea
-                             << " to leave room before the fixed CA cut.");
+  z_cut_ca_lower_ = z_cut_ca_lower.value_or(
+      z_cutting_plane_ + 1.6 * (center_ea_z - z_cutting_plane_));
+  z_cut_cb_lower_ = z_cut_cb_lower.value_or(
+      z_cutting_plane_ + 1.6 * (center_eb_z - z_cutting_plane_));
+  if (z_cut_ca_lower.has_value()) {
+    check_cut("ZCutCALower", z_cut_ca_lower_, center_ea_z, radius_ea, 1.0);
   }
-  if (z_cut_eb_upper_ < cut_cb + 0.04 * radius_eb) {
-    PARSE_ERROR(context, "ZCutEBUpper must be >= "
-                             << cut_cb + 0.04 * radius_eb
-                             << " to leave room before the fixed CB cut.");
+  if (z_cut_cb_lower.has_value()) {
+    check_cut("ZCutCBLower", z_cut_cb_lower_, center_eb_z, radius_eb, -1.0);
+  }
+
+  // Keep the two cuts of each E endcap sufficiently separated.
+  if (z_cut_ea_upper_ > z_cut_ca_lower_ - 0.04 * radius_ea) {
+    PARSE_ERROR(context,
+                "ZCutEAUpper must be <= " << z_cut_ca_lower_ - 0.04 * radius_ea
+                                          << " to leave room before the CA cut "
+                                             "(ZCutCALower).");
+  }
+  if (z_cut_eb_upper_ < z_cut_cb_lower_ + 0.04 * radius_eb) {
+    PARSE_ERROR(context,
+                "ZCutEBUpper must be >= " << z_cut_cb_lower_ + 0.04 * radius_eb
+                                          << " to leave room before the CB cut "
+                                             "(ZCutCBLower).");
+  }
+
+  // Changing a shared cut affects both the E and C endcaps. Enforce their
+  // cut-dependent validity conditions here, including in release builds.
+  // Reflect B into the same outward-positive coordinates used by its maps.
+  const auto check_shared_cut =
+      [&context, &check_cut, this](
+          const char* option, const std::array<double, 3>& inner_center,
+          const double inner_radius, const double inner_cut,
+          const std::array<double, 3>& e_center, const double e_radius,
+          const double shared_cut) {
+        const double c_radius = 3.0 * (center_A_[2] - center_B_[2]);
+        const double c_cut =
+            std::max(0.5 * (shared_cut + c_radius), 0.7 * c_radius);
+        check_cut(option, c_cut, 0.0, c_radius, 1.0);
+        if (c_cut < shared_cut + 0.04 * c_radius) {
+          PARSE_ERROR(context, option << " leaves insufficient separation from "
+                                         "the derived outer C cut "
+                                      << c_cut << ".");
+        }
+        const auto check_endcap =
+            [&context, option](const std::array<double, 3>& center_one,
+                               const std::array<double, 3>& center_two,
+                               const double radius_one, const double radius_two,
+                               const double cut_one, const double cut_two) {
+              const double theta_one =
+                  std::acos((cut_one - center_one[2]) / radius_one);
+              const double theta_two =
+                  std::acos((cut_two - center_two[2]) / radius_two);
+              const double transverse_distance = std::hypot(
+                  center_one[0] - center_two[0], center_one[1] - center_two[1]);
+              const double alpha = std::atan2(
+                  cut_two - cut_one, transverse_distance +
+                                         radius_one * std::sin(theta_one) -
+                                         radius_two * std::sin(theta_two));
+              if (not(alpha > 1.1 * theta_one and alpha > 1.1 * theta_two) or
+                  not CoordinateMaps::
+                      is_uniform_cylindrical_endcap_invertible_on_sphere_one(
+                          center_one, center_two, radius_one, radius_two,
+                          theta_one, theta_two)) {
+                PARSE_ERROR(context, option
+                                         << " violates the adjoining E/C "
+                                            "endcaps' invertibility bounds.");
+              }
+            };
+        check_endcap(inner_center, e_center, inner_radius, e_radius, inner_cut,
+                     shared_cut);
+        check_endcap(e_center, make_array<3>(0.0), e_radius, c_radius,
+                     shared_cut, c_cut);
+      };
+  if (z_cut_ca_lower.has_value()) {
+    check_shared_cut("ZCutCALower", center_A_, outer_radius_A_, z_cut_ea_upper_,
+                     {{0.0, 0.0, center_ea_z}}, radius_ea, z_cut_ca_lower_);
+  }
+  if (z_cut_cb_lower.has_value()) {
+    check_shared_cut("ZCutCBLower", rotate_about_y_axis(center_B_),
+                     outer_radius_B_, -z_cut_eb_upper_,
+                     {{0.0, 0.0, -center_eb_z}}, radius_eb, -z_cut_cb_lower_);
   }
 
   // Add SphereE blocks if necessary.  Note that
@@ -706,10 +775,9 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
 
   // z_cut_CA_lower is the lower z_plane position for the CA endcap,
   // defined by https://arxiv.org/abs/1206.3015 in the bulleted list
-  // after Eq. (A.19) EXCEPT that here we use a factor of 1.6 instead of 1.5
-  // to put the plane farther from center_A.
-  const double z_cut_CA_lower =
-      z_cutting_plane_ + 1.6 * (center_EA[2] - z_cutting_plane_);
+  // after Eq. (A.19) EXCEPT that Auto uses a factor of 1.6 instead of 1.5
+  // to put the plane farther from center_A. ZCutCALower can override it.
+  const double z_cut_CA_lower = z_cut_ca_lower_;
   // z_cut_CA_upper is the upper z_plane position for the CA endcap,
   // which isn't defined in https://arxiv.org/abs/1206.3015 (because the
   // maps are different).  We choose this plane to make the maps
@@ -766,12 +834,11 @@ Domain<3> CylindricalBinaryCompactObject::create_domain() const {
 
   // z_cut_CB_lower is the lower z_plane position for the CB endcap,
   // defined by https://arxiv.org/abs/1206.3015 in the bulleted list
-  // after Eq. (A.19) EXCEPT that here we use a factor of 1.6 instead of 1.5
-  // to put the plane farther from center_B.
+  // after Eq. (A.19) EXCEPT that Auto uses a factor of 1.6 instead of 1.5
+  // to put the plane farther from center_B. ZCutCBLower can override it.
   // Note here that 'lower' means 'farther from z=-infinity'
   // because we are on the -z side of the cutting plane.
-  const double z_cut_CB_lower =
-      z_cutting_plane_ + 1.6 * (center_EB[2] - z_cutting_plane_);
+  const double z_cut_CB_lower = z_cut_cb_lower_;
   // z_cut_CB_upper is the upper z_plane position for the CB endcap,
   // which isn't defined in https://arxiv.org/abs/1206.3015 (because the
   // maps are different).  We choose this plane to make the maps

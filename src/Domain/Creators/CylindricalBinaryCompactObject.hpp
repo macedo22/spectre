@@ -271,6 +271,31 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
         "plane-separation bounds. This does not change the C cuts."};
   };
 
+  struct ZCutCALower {
+    using type = Options::Auto<double>;
+    static constexpr Options::String help = {
+        "Signed grid-frame x coordinate of the shared EA/CA cut, where "
+        "EACylinder, EAFilledCylinder, CACylinder, and CAFilledCylinder meet. "
+        "Auto uses x_cut + 1.6 * (0.99 * CenterA[0] - x_cut), where x_cut "
+        "is the central A/B cutting plane. Increasing this value moves the "
+        "junction outward. The inner-sphere cut is set independently by "
+        "ZCutEAUpper. The C maps and their derived outer cut follow this "
+        "shared cut. Values must satisfy the adjoining maps' bounds."};
+  };
+
+  struct ZCutCBLower {
+    using type = Options::Auto<double>;
+    static constexpr Options::String help = {
+        "Signed grid-frame x coordinate of the shared EB/CB cut, where "
+        "EBCylinder, EBFilledCylinder, CBCylinder, and CBFilledCylinder meet. "
+        "Auto uses x_cut + 1.6 * (0.99 * CenterB[0] - x_cut), where x_cut "
+        "is the central A/B cutting plane. More negative values move the "
+        "junction outward. Supply the signed coordinate before the B-side "
+        "reflection. The inner-sphere cut is set independently by "
+        "ZCutEBUpper. The C maps and their derived outer cut follow this "
+        "shared cut. Values must satisfy the adjoining maps' bounds."};
+  };
+
   struct OuterSphereOptions {
    public:
     static constexpr Options::String help = {"Options for OuterSphere."};
@@ -384,7 +409,8 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
   using options = tmpl::append<
       tmpl::list<CenterA, CenterB, RadiusA, RadiusB, InitialRefinement,
                  InitialGridPoints, OuterSphere, ZCutEAUpper, ZCutEBUpper,
-                 InnerSphereA, InnerSphereB, TimeDependentMaps>,
+                 ZCutCALower, ZCutCBLower, InnerSphereA, InnerSphereB,
+                 TimeDependentMaps>,
       tmpl::conditional_t<
           domain::BoundaryConditions::has_boundary_conditions_base_v<
               typename Metavariables::system>,
@@ -411,6 +437,8 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
       typename OuterSphere::type outer_sphere,
       std::optional<double> z_cut_ea_upper = std::nullopt,
       std::optional<double> z_cut_eb_upper = std::nullopt,
+      std::optional<double> z_cut_ca_lower = std::nullopt,
+      std::optional<double> z_cut_cb_lower = std::nullopt,
       std::optional<InnerSphere> inner_sphere_A = std::nullopt,
       std::optional<InnerSphere> inner_sphere_B = std::nullopt,
       std::optional<bco::TimeDependentMapOptions<true>> time_dependent_options =
@@ -473,6 +501,8 @@ class CylindricalBinaryCompactObject : public DomainCreator<3> {
   double outer_radius_B_{};
   double z_cut_ea_upper_{};
   double z_cut_eb_upper_{};
+  double z_cut_ca_lower_{};
+  double z_cut_cb_lower_{};
   typename std::vector<std::array<size_t, 3>> initial_refinement_{};
   typename std::vector<std::array<size_t, 3>> initial_grid_points_{};
   typename OuterSphere::type outer_sphere_{};
