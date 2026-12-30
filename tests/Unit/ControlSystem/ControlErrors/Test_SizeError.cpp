@@ -41,6 +41,7 @@
 #include "IO/Observer/ObserverComponent.hpp"
 #include "NumericalAlgorithms/Interpolation/ZeroCrossingPredictor.hpp"
 #include "NumericalAlgorithms/Strahlkorper/Strahlkorper.hpp"
+#include "NumericalAlgorithms/Strahlkorper/StrahlkorperFunctions.hpp"
 #include "NumericalAlgorithms/Strahlkorper/Tags.hpp"
 #include "Options/Protocols/FactoryCreation.hpp"
 #include "Parallel/GlobalCache.hpp"
@@ -94,7 +95,7 @@ void test_control_error_delta_r() {
   CHECK(control_error_delta_r == approx(-2.5));
 }
 
-void test_size_error_copy() {
+void test_size_error_copy(const bool use_relative_min_delta_r) {
   using SizeError =
       control_system::ControlErrors::Size<2, domain::ObjectLabel::A>;
   const auto original = TestHelpers::test_creation<SizeError, Metavars>(
@@ -113,7 +114,9 @@ void test_size_error_copy() {
       "  IncreaseThreshold: 2.5e-4\n"
       "  DecreaseThreshold: 1.0e-3\n"
       "  IncreaseFactor: 1.01\n"
-      "  DecreaseFactor: 0.98\n");
+      "  DecreaseFactor: 0.98\n"
+      "UseRelativeMinDeltaR: "s +
+      (use_relative_min_delta_r ? "true\n" : "false\n"));
   // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
   const SizeError copy_constructed{original};
   SizeError copy_assigned{};
@@ -174,6 +177,107 @@ void test_size_error_horizon_higher_res_than_excision() {
           inverse_spatial_metric, deriv_comoving_char_speed),
       Catch::Matchers::ContainsSubstring(
           "excision boundary resolution is at least as high"));
+}
+
+void test_relative_min_delta_r() {
+  using namespace control_system::size;
+  constexpr size_t l_max = 4;
+  const std::array<double, 3> center{{0.0, 0.0, 0.0}};
+  const ylm::Strahlkorper<Frame::Distorted> unit_sphere{l_max, 1.0, center};
+  const auto theta_phi = ylm::theta_phi(unit_sphere);
+  const auto rhat = ylm::rhat(theta_phi);
+  const size_t num_points = unit_sphere.ylm_spherepack().physical_size();
+  const Scalar<DataVector> lapse{DataVector(num_points, 1.0)};
+  const Scalar<DataVector> deriv_comoving_char_speed{
+      DataVector(num_points, 1.0)};
+  tnsr::ii<DataVector, 3, Frame::Distorted> metric{num_points, 0.0};
+  tnsr::II<DataVector, 3, Frame::Distorted> inverse_metric{num_points, 0.0};
+  tnsr::I<DataVector, 3, Frame::Distorted> grid_shift{num_points, 0.0};
+  for (size_t i = 0; i < 3; ++i) {
+    metric.get(i, i) = 1.0;
+    inverse_metric.get(i, i) = 1.0;
+    // Set the characteristic speed to 0.01 on the spherical excision surface.
+    grid_shift.get(i) = 1.01 * rhat.get(i);
+  }
+
+  for (const double scale : {1.0, 3.0}) {
+    for (const bool relative : {false, true}) {
+      for (const bool inward : {false, true}) {
+        for (const double slope : {0.0, -0.01, 0.01}) {
+          CAPTURE(scale, relative, inward, slope);
+          intrp::ZeroCrossingPredictor char_speed_predictor{3, 4};
+          intrp::ZeroCrossingPredictor comoving_predictor{3, 4};
+          intrp::ZeroCrossingPredictor gap_predictor{3, 4};
+          intrp::ZeroCrossingPredictor drift_speed_predictor{3, 4};
+          intrp::ZeroCrossingPredictor drift_gap_predictor{3, 4};
+          for (const double time : {0.0, 1.0, 2.0}) {
+            // The horizon is nonspherical, with its minimum radius at the
+            // equator (a collocation point for this even l_max). Its average
+            // radius changes, so fitting absolute and relative gaps differs.
+            const double average_radius = scale * (2.0 + 0.1 * time);
+            const double relative_gap =
+                (slope < 0.0 ? 0.06 : (slope > 0.0 ? 0.04 : 0.05)) +
+                slope * time;
+            const DataVector horizon_radius =
+                average_radius +
+                0.1 * scale * (3.0 * square(get<2>(rhat)) - 1.0);
+            const ylm::Strahlkorper<Frame::Distorted> horizon{
+                l_max, l_max, horizon_radius, center};
+            const ylm::Strahlkorper<Frame::Distorted> excision{
+                l_max, average_radius * (1.0 - relative_gap) - 0.1 * scale,
+                center};
+            Info info{std::make_unique<States::DeltaR>(),
+                      0.1,
+                      0.0,
+                      0.0,
+                      std::nullopt,
+                      false};
+            const auto diagnostics = control_error(
+                make_not_null(&info), make_not_null(&char_speed_predictor),
+                make_not_null(&comoving_predictor),
+                make_not_null(&gap_predictor),
+                make_not_null(&drift_speed_predictor),
+                make_not_null(&drift_gap_predictor), time, 0.0, 0.0,
+                inward ? std::nullopt : std::optional<double>{0.08},
+                inward ? std::optional<double>{0.005} : std::nullopt,
+                inward ? std::optional<double>{0.08} : std::nullopt,
+                inward ? std::optional<double>{0.08} : std::nullopt,
+                horizon.coefficients()[0], 0.0, horizon, excision, lapse,
+                grid_shift, metric, inverse_metric, deriv_comoving_char_speed,
+                relative);
+            CHECK(diagnostics.min_delta_r ==
+                  approx(average_radius * relative_gap));
+            CHECK(diagnostics.min_relative_delta_r == approx(relative_gap));
+
+            if (slope == 0.0) {
+              // Relative MINIMUM gap is 0.05, below the 0.072 inward
+              // threshold. Even the relative AVERAGE gap exceeds 0.08.
+              // Absolute average gaps exceed the outward threshold 0.088.
+              const size_t expected_state =
+                  inward ? (relative ? States::DeltaRDriftInward{}.number()
+                                     : States::DeltaR{}.number())
+                         : (relative ? States::DeltaR{}.number()
+                                     : States::DeltaRDriftOutward{}.number());
+              CHECK(diagnostics.state_number == expected_state);
+            }
+          }
+          if (relative and slope != 0.0) {
+            if (slope < 0.0) {
+              const auto crossing =
+                  gap_predictor.min_positive_zero_crossing_time(2.0);
+              REQUIRE(crossing.has_value());
+              CHECK(crossing.value() == approx(4.0).margin(1.0e-12));
+            } else if (inward) {
+              const auto crossing =
+                  drift_gap_predictor.min_positive_zero_crossing_time(2.0);
+              REQUIRE(crossing.has_value());
+              CHECK(crossing.value() == approx(2.0).margin(1.0e-12));
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 template <typename InitialState, typename FinalState>
@@ -365,6 +469,7 @@ void test_size_error_one_step(
         "SmoothAvgTimescaleFraction: 0.25\n"
         "DeltaRDriftOutwardOptions: None\n"
         "DeltaRDriftInwardOptions: None\n"
+        "UseRelativeMinDeltaR: false\n"
         "InitialState: Initial\n"
         "SmootherTuner:\n"
         "  InitialTimescales: 0.2\n"
@@ -599,8 +704,10 @@ void test_size_error(const double grid_excision_boundary_radius,
 SPECTRE_TEST_CASE("Unit.ControlSystem.SizeError", "[Domain][Unit]") {
   control_system::size::register_derived_with_charm();
   test_control_error_delta_r();
-  test_size_error_copy();
+  test_size_error_copy(false);
+  test_size_error_copy(true);
   test_size_error_horizon_higher_res_than_excision();
+  test_relative_min_delta_r();
   // Should go to DeltaR state with error of zero, since ComovingMinCharSpeed
   // will be positive.
   test_size_error<control_system::size::States::Initial,

@@ -55,7 +55,8 @@ ErrorDiagnostics control_error(
     const tnsr::ii<DataVector, 3, Frame>& spatial_metric_on_excision_boundary,
     const tnsr::II<DataVector, 3, Frame>&
         inverse_spatial_metric_on_excision_boundary,
-    const Scalar<DataVector>& deriv_comoving_char_speed) {
+    const Scalar<DataVector>& deriv_comoving_char_speed,
+    const bool use_relative_min_delta_r) {
   const double Y00 = 0.25 * M_2_SQRTPI;
 
   // Define various quantities on excision boundary.
@@ -204,11 +205,20 @@ ErrorDiagnostics control_error(
   gr::surfaces::radial_distance(make_not_null(&radial_distance),
                                 apparent_horizon, excision_boundary);
 
+  const double min_delta_r = min(get(radial_distance));
+  const double min_relative_delta_r =
+      min_delta_r / apparent_horizon.average_radius();
+  // Fit the selected gap itself, rather than rescaling an absolute-gap
+  // crossing time: the horizon radius can change during the predictor stencil.
+  const DataVector gap_for_predictor = use_relative_min_delta_r
+                                           ? DataVector{min_relative_delta_r}
+                                           : get(radial_distance);
+
   // Update zero-crossing predictors.
   predictor_char_speed->add(time,
                             get(characteristic_speed_on_excision_boundary));
   predictor_comoving_char_speed->add(time, get(comoving_char_speed));
-  predictor_delta_radius->add(time, get(radial_distance));
+  predictor_delta_radius->add(time, gap_for_predictor);
   if (min_allowed_char_speed.has_value()) {
     predictor_drift_limit_char_speed->add(
         time, min_allowed_char_speed.value() -
@@ -216,7 +226,7 @@ ErrorDiagnostics control_error(
   }
   if (min_allowed_radial_distance.has_value()) {
     predictor_drift_limit_delta_radius->add(
-        time, min_allowed_radial_distance.value() - get(radial_distance));
+        time, min_allowed_radial_distance.value() - gap_for_predictor);
   }
 
   // Compute crossing times for state-change logic.
@@ -237,26 +247,20 @@ ErrorDiagnostics control_error(
                 time)
           : std::nullopt;
 
-  // Compute average radial distance for state DeltaRDriftOutward.
-  // NOTE: This choice corresponds to SpEC's "DeltaRPolicy=Absolute"
-  // and SpEC's "FunctionVsTimeMinDeltaRNoLam00=<NONE>".
-  // However, the default in SpEC is "DeltaRPolicy=Relative" and
-  // "FunctionVsTimeMinDeltaRNoLam00" being an actual FunctionOfTime.
-  //
-  // If we were to make this change here, it means reinterpreting the
-  // meaning of max_allowed_radial_distance and
-  // min_allowed_radial_distance and using a different formula for
-  // average_radial_distance, but all the logic other than those
-  // changes remains unchanged.
-  // Such a change is possible to make, but we do not (yet) make it here.
+  // The state logic's historical name for this quantity is
+  // average_radial_distance. In relative-minimum mode it instead holds the
+  // minimum gap normalized by the average horizon radius, as used by SpEC's
+  // relative minimum-gap criterion. Unlike SpEC, we do not smooth that minimum.
   const std::optional<double> average_radial_distance =
       (max_allowed_radial_distance.has_value() or
        min_allowed_radial_distance.has_value())
           ? std::optional<double>(
-                gr::surfaces::surface_integral_of_scalar(
-                    area_element, radial_distance, excision_boundary) /
-                gr::surfaces::surface_integral_of_scalar(area_element, unity,
-                                                         excision_boundary))
+                use_relative_min_delta_r
+                    ? min_relative_delta_r
+                    : gr::surfaces::surface_integral_of_scalar(
+                          area_element, radial_distance, excision_boundary) /
+                          gr::surfaces::surface_integral_of_scalar(
+                              area_element, unity, excision_boundary))
           : std::nullopt;
 
   // Update the info, possibly changing the state inside of info.
@@ -281,21 +285,20 @@ ErrorDiagnostics control_error(
   const double control_error =
       info->state->control_error(*info, control_error_args);
 
-  return ErrorDiagnostics{
-      control_error,
-      info->state->number(),
-      min(get(radial_distance)),
-      min(get(radial_distance)) / apparent_horizon.average_radius(),
-      min_comoving_char_speed,
-      char_speed_crossing_time.value_or(0.0),
-      comoving_char_speed_crossing_time.value_or(0.0),
-      delta_radius_crossing_time.value_or(0.0),
-      info->target_char_speed,
-      info->suggested_time_scale.value_or(0.0),
-      info->damping_time,
-      control_error_args,
-      std::move(update_message),
-      info->discontinuous_change_has_occurred};
+  return ErrorDiagnostics{control_error,
+                          info->state->number(),
+                          min_delta_r,
+                          min_relative_delta_r,
+                          min_comoving_char_speed,
+                          char_speed_crossing_time.value_or(0.0),
+                          comoving_char_speed_crossing_time.value_or(0.0),
+                          delta_radius_crossing_time.value_or(0.0),
+                          info->target_char_speed,
+                          info->suggested_time_scale.value_or(0.0),
+                          info->damping_time,
+                          control_error_args,
+                          std::move(update_message),
+                          info->discontinuous_change_has_occurred};
 }
 }  // namespace control_system::size
 
@@ -330,7 +333,7 @@ ErrorDiagnostics control_error(
           spatial_metric_on_excision_boundary,                                 \
       const tnsr::II<DataVector, 3, FRAME(data)>&                              \
           inverse_spatial_metric_on_excision_boundary,                         \
-      const Scalar<DataVector>& deriv_comoving_char_speed);
+      const Scalar<DataVector>& deriv_comoving_char_speed, bool);
 
 GENERATE_INSTANTIATIONS(INSTANTIATE, (::Frame::Distorted, ::Frame::Inertial))
 

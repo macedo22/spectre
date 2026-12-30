@@ -47,10 +47,12 @@ Size<DerivOrder, Horizon>::Size(
     TimescaleTuner<true> smoother_tuner,
     std::unique_ptr<size::State> initial_state,
     std::optional<DeltaRDriftOutwardOptions> delta_r_drift_outward_options,
-    std::optional<DeltaRDriftInwardOptions> delta_r_drift_inward_options)
+    std::optional<DeltaRDriftInwardOptions> delta_r_drift_inward_options,
+    const bool use_relative_min_delta_r)
     : smoother_tuner_(std::move(smoother_tuner)),
       delta_r_drift_outward_options_(delta_r_drift_outward_options),
-      delta_r_drift_inward_options_(delta_r_drift_inward_options) {
+      delta_r_drift_inward_options_(delta_r_drift_inward_options),
+      use_relative_min_delta_r_(use_relative_min_delta_r) {
   if (not smoother_tuner_.timescales_have_been_set()) {
     smoother_tuner_.resize_timescales(1);
   }
@@ -114,6 +116,7 @@ Size<DerivOrder, Horizon>& Size<DerivOrder, Horizon>::operator=(
   subfile_name_ = rhs.subfile_name_;
   delta_r_drift_outward_options_ = rhs.delta_r_drift_outward_options_;
   delta_r_drift_inward_options_ = rhs.delta_r_drift_inward_options_;
+  use_relative_min_delta_r_ = rhs.use_relative_min_delta_r_;
 
   return *this;
 }
@@ -160,6 +163,7 @@ void Size<DerivOrder, Horizon>::pup(PUP::er& p) {
   p | subfile_name_;
   p | delta_r_drift_outward_options_;
   p | delta_r_drift_inward_options_;
+  p | use_relative_min_delta_r_;
 }
 
 template <size_t DerivOrder, ::domain::ObjectLabel Horizon>

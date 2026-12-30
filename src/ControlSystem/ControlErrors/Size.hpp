@@ -162,12 +162,19 @@ namespace ControlErrors {
  * - ComovingCharSpeedCrossingTime: %Time at which the min comoving char speed
  *   is predicted to cross zero and become negative (or 0.0 if that time is in
  *   the past).
- * - DeltaRCrossingTime: %Time at which the distance between the excision and
- *   horizon surfaces is predicted to be zero (or 0.0 if that time is in the
- *   past).
+ * - DeltaRCrossingTime: Time remaining until the gap is predicted to be zero,
+ *   or 0.0 if no usable future crossing is predicted. Fits pointwise absolute
+ *   gaps, or the minimum relative gap when UseRelativeMinDeltaR is true.
  * - SuggestedTimescale: A timescale for the `TimescaleTuner` suggested by one
  *   of the State%s (or 0.0 if no timescale was suggested)
  * - DampingTime
+ *
+ * Set `UseRelativeMinDeltaR: true` to interpret drift distance thresholds as
+ * fractions of the average horizon radius, using the minimum radial gap.
+ * This matches SpEC's relative minimum-gap criterion, but does not implement
+ * SpEC's separate smoothing of the minimum gap. Set it to `false` to retain
+ * absolute average-gap thresholds. Both modes use the existing control errors.
+ * The option must be specified in input files; the BBH templates select false.
  */
 template <size_t DerivOrder, ::domain::ObjectLabel Horizon>
 struct Size : tt::ConformsTo<protocols::ControlError> {
@@ -199,6 +206,17 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
     static constexpr Options::String help{"Initial state to start in."};
   };
 
+  struct UseRelativeMinDeltaR {
+    using type = bool;
+    static constexpr Options::String help{
+        "Use the minimum horizon-excision radial gap divided by the average "
+        "horizon radius for drift thresholds and gap crossing predictions. "
+        "Otherwise use the absolute average gap for drift decisions and "
+        "pointwise absolute gaps for crossing predictions. This does not "
+        "change the control errors or smooth the minimum gap."};
+    static bool suggested_value() { return false; }
+  };
+
   struct DeltaRDriftOutwardOptions {
     using type =
         Options::Auto<DeltaRDriftOutwardOptions, Options::AutoLabel::None>;
@@ -209,7 +227,8 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
       using type = double;
       static constexpr Options::String help{
           "Drift excision boundary outward if distance from horizon to "
-          "excision exceeds this."};
+          "excision exceeds this. Uses the absolute average gap, or the "
+          "relative minimum gap when UseRelativeMinDeltaR is true."};
     };
     struct OutwardDriftVelocity {
       using type = double;
@@ -259,7 +278,8 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
       using type = double;
       static constexpr Options::String help{
           "Drift excision boundary inward if distance from horizon to "
-          "excision is less than this."};
+          "excision is less than this. Uses the absolute average gap, or the "
+          "relative minimum gap when UseRelativeMinDeltaR is true."};
     };
     struct MinAllowedCharSpeed {
       using type = double;
@@ -299,10 +319,10 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
     }
   };
 
-  using options =
-      tmpl::list<MaxNumTimesForZeroCrossingPredictor,
-                 SmoothAvgTimescaleFraction, SmootherTuner, InitialState,
-                 DeltaRDriftOutwardOptions, DeltaRDriftInwardOptions>;
+  using options = tmpl::list<MaxNumTimesForZeroCrossingPredictor,
+                             SmoothAvgTimescaleFraction, SmootherTuner,
+                             InitialState, DeltaRDriftOutwardOptions,
+                             DeltaRDriftInwardOptions, UseRelativeMinDeltaR>;
   static constexpr Options::String help{
       "Computes the control error for size control. Will also write a "
       "diagnostics file if the control systems are allowed to write data to "
@@ -331,7 +351,8 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
        TimescaleTuner<true> smoother_tuner,
        std::unique_ptr<size::State> initial_state,
        std::optional<DeltaRDriftOutwardOptions> delta_r_drift_outward_options,
-       std::optional<DeltaRDriftInwardOptions> delta_r_drift_inward_options);
+       std::optional<DeltaRDriftInwardOptions> delta_r_drift_inward_options,
+       bool use_relative_min_delta_r = false);
 
   /// Returns the internal `control_system::size::Info::suggested_time_scale`. A
   /// std::nullopt means that no timescale is suggested.
@@ -379,7 +400,8 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
            lhs.delta_r_drift_outward_options_ ==
                rhs.delta_r_drift_outward_options_ and
            lhs.delta_r_drift_inward_options_ ==
-               rhs.delta_r_drift_inward_options_;
+               rhs.delta_r_drift_inward_options_ and
+           lhs.use_relative_min_delta_r_ == rhs.use_relative_min_delta_r_;
   }
 
   friend bool operator!=(const Size& lhs, const Size& rhs) {
@@ -605,7 +627,8 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
         inward_drift_velocity, min_allowed_radial_distance,
         min_allowed_char_speed, horizon_00, dt_lambda_00, apparent_horizon,
         excision_surface, lapse, shifty_quantity, spatial_metric_on_excision,
-        inverse_spatial_metric_on_excision, deriv_comoving_char_speed);
+        inverse_spatial_metric_on_excision, deriv_comoving_char_speed,
+        use_relative_min_delta_r_);
 
     state_history_.store(time, info_, error_diagnostics.control_error_args);
 
@@ -671,6 +694,7 @@ struct Size : tt::ConformsTo<protocols::ControlError> {
   std::string subfile_name_{};
   std::optional<DeltaRDriftOutwardOptions> delta_r_drift_outward_options_{};
   std::optional<DeltaRDriftInwardOptions> delta_r_drift_inward_options_{};
+  bool use_relative_min_delta_r_{false};
   db::compute_databox_type<tmpl::list<
       gr::Tags::InverseSpatialMetric<DataVector, 3, Frame::Distorted>,
       ylm::Tags::Strahlkorper<Frame::Distorted>,

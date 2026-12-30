@@ -105,6 +105,14 @@ struct ErrorDiagnostics {
  * \param inverse_spatial_metric_on_excision_boundary metric in frame Frame.
  * \param deriv_comoving_char_speed the derivative of the comoving char
  *        speed with respect to the map parameter lambda_00.
+ * \param use_relative_min_delta_r Use the minimum radial gap divided by
+ *        apparent_horizon.average_radius() for drift decisions and both gap
+ *        crossing predictors. In this case min_allowed_radial_distance and
+ *        max_allowed_radial_distance are dimensionless relative minimum-gap
+ *        thresholds. The minimum gap is not time-averaged. Otherwise retain
+ *        absolute average gaps for drift decisions and pointwise absolute gaps
+ *        for the predictors. Control errors and diagnostic gap columns are
+ *        unaffected by this choice.
  * \return Returns an `ErrorDiagnostics` object which, in addition to the actual
  *         control error, holds a lot of diagnostic information about how the
  *         control error was calculated. This information could be used to print
@@ -161,8 +169,7 @@ template <typename Frame>
 ErrorDiagnostics control_error(
     gsl::not_null<Info*> info,
     gsl::not_null<intrp::ZeroCrossingPredictor*> predictor_char_speed,
-    gsl::not_null<intrp::ZeroCrossingPredictor*>
-        predictor_comoving_char_speed,
+    gsl::not_null<intrp::ZeroCrossingPredictor*> predictor_comoving_char_speed,
     gsl::not_null<intrp::ZeroCrossingPredictor*> predictor_delta_radius,
     gsl::not_null<intrp::ZeroCrossingPredictor*>
         predictor_drift_limit_char_speed,
@@ -181,6 +188,7 @@ ErrorDiagnostics control_error(
     const tnsr::ii<DataVector, 3, Frame>& spatial_metric_on_excision_boundary,
     const tnsr::II<DataVector, 3, Frame>&
         inverse_spatial_metric_on_excision_boundary,
-    const Scalar<DataVector>& deriv_comoving_char_speed);
+    const Scalar<DataVector>& deriv_comoving_char_speed,
+    bool use_relative_min_delta_r = false);
 
 }  // namespace control_system::size

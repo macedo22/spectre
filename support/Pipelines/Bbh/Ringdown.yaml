@@ -437,6 +437,7 @@ ControlSystems:
       SmoothAvgTimescaleFraction: 0.25
       DeltaRDriftOutwardOptions: None
       DeltaRDriftInwardOptions: None
+      UseRelativeMinDeltaR: false
       InitialState: DeltaR
       SmootherTuner:
         InitialTimescales: [0.02]

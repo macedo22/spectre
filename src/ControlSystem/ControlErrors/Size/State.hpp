@@ -38,14 +38,16 @@ struct StateUpdateArgs {
   /// is in state Label::DeltaR.
   /// This is Q in Eq. 96 of \cite Hemberger2012jz.
   double control_error_delta_r;
-  /// average_radial_distance is the average distance between the horizon and
-  /// the excision boundary. Used only for state DeltaRDriftOutward.
-  /// If std::nullopt, then DeltaRDriftOutward will not be used.
+  /// Gap measure used for drift decisions: the absolute surface-averaged
+  /// horizon-excision distance, or the minimum radial distance divided by the
+  /// average horizon radius when UseRelativeMinDeltaR is enabled.
+  /// If std::nullopt, gap-based drift decisions are disabled.
   std::optional<double> average_radial_distance;
   /// max_allowed_radial_distance is the minimum distance between the horizon
   /// and the excision boundary that will trigger state
   /// Label::DeltaRDriftOutward.  If std::nullopt, then DeltaRDriftOutward
   /// will never be triggered.
+  /// Uses the same gap measure as average_radial_distance.
   std::optional<double> max_allowed_radial_distance;
   /// avg_distorted_normal_dot_unit_coord_vector is the same quantity as
   /// ControlErrorArgs::avg_distorted_normal_dot_unit_coord_vector.
@@ -58,6 +60,7 @@ struct StateUpdateArgs {
   /// min_allowed_radial_distance is the minimum distance between the horizon
   /// and the excision boundary that will trigger state
   /// Label::DeltaRDriftInward.
+  /// Uses the same gap measure as average_radial_distance.
   std::optional<double> min_allowed_radial_distance;
   /// min_allowed_char_speed is the minimum char speed that will
   /// trigger state DeltaRDriftInward.  If both
