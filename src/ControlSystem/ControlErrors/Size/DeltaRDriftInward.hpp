@@ -42,6 +42,8 @@ class DeltaRDriftInward : public State {
 // of the states, for transitions to/from DeltaRDriftInward.
 
 /// Value of target_char_speed when state DeltaRDriftInward is in effect.
+/// The characteristic-speed limit uses the positive conversion factor
+/// -Y00 * avg_distorted_normal_dot_unit_coord_vector, matching SpEC's MultFac.
 double target_speed_for_inward_drift(
     double avg_distorted_normal_dot_unit_coord_vector, double min_char_speed,
     double inward_drift_velocity);

@@ -166,6 +166,7 @@ template <typename InitialState>
 void test_transition_to_delta_r_inward(
     TestParams test_params, const std::optional<double> suggested_time_scale,
     const double target_char_speed) {
+  const double Y00 = 0.25 * M_2_SQRTPI;
   // Should_activate_inward_drift is true iff all of the following are true:
   //  1. inward_drift_velocity has a value.
   //  2. min_char_speed <= 0.9*min_allowed_char_speed or
@@ -219,9 +220,10 @@ void test_transition_to_delta_r_inward(
   test_params.min_allowed_char_speed = test_params.min_char_speed / 0.89;
   do_test<InitialState, control_system::size::States::DeltaRDriftInward>(
       test_params, true, suggested_time_scale,
-      std::min(test_params.inward_drift_velocity.value(),
-               -0.5 * test_params.min_char_speed /
-                   test_params.avg_distorted_normal_dot_unit_coord_vector));
+      std::min(
+          test_params.inward_drift_velocity.value(),
+          0.5 * test_params.min_char_speed /
+              (-Y00 * test_params.avg_distorted_normal_dot_unit_coord_vector)));
 
   // Now 4 above is false, even though 1,2,3,5 are true. So stay in State
   // DeltaR.
@@ -242,12 +244,14 @@ void test_transition_to_delta_r_inward(
   test_params.inward_drift_velocity = 0.1;
   do_test<InitialState, control_system::size::States::DeltaRDriftInward>(
       test_params, true, suggested_time_scale,
-      std::min(test_params.inward_drift_velocity.value(),
-               -0.5 * test_params.min_char_speed /
-                   test_params.avg_distorted_normal_dot_unit_coord_vector));
+      std::min(
+          test_params.inward_drift_velocity.value(),
+          0.5 * test_params.min_char_speed /
+              (-Y00 * test_params.avg_distorted_normal_dot_unit_coord_vector)));
 }
 
 void test_size_control_update() {
+  const double Y00 = 0.25 * M_2_SQRTPI;
   TestParams test_params;  // With reasonable default values.
 
   // The parameters of the tests below are chosen by hand so that the
@@ -386,9 +390,10 @@ void test_size_control_update() {
   do_test<control_system::size::States::DeltaR,
           control_system::size::States::DeltaRDriftInward>(
       test_params, true, std::nullopt,
-      std::min(test_params.inward_drift_velocity.value(),
-               -0.5 * test_params.min_char_speed /
-                   test_params.avg_distorted_normal_dot_unit_coord_vector));
+      std::min(
+          test_params.inward_drift_velocity.value(),
+          0.5 * test_params.min_char_speed /
+              (-Y00 * test_params.avg_distorted_normal_dot_unit_coord_vector)));
 
   // Should stay in state DeltaR if either CharSpeed or DeltaR
   // are above the min limits.
@@ -871,9 +876,10 @@ void test_size_control_update() {
   do_test<control_system::size::States::DeltaRDriftInward,
           control_system::size::States::DeltaRDriftInward>(
       test_params, false, 0.99 * test_params.damping_time,
-      std::min(test_params.inward_drift_velocity.value(),
-               -0.5 * test_params.min_char_speed /
-                   test_params.avg_distorted_normal_dot_unit_coord_vector));
+      std::min(
+          test_params.inward_drift_velocity.value(),
+          0.5 * test_params.min_char_speed /
+              (-Y00 * test_params.avg_distorted_normal_dot_unit_coord_vector)));
   test_params.damping_time = 0.1;
 
   // Now do DeltaRInDanger. Should stay in State DeltaRDriftInward but with
@@ -1058,12 +1064,18 @@ void test_inward_drift_target() {
   // Use the negative normal factor supplied by the excision geometry.
   // Exercise both the configured velocity cap and the char-speed cap.
   CHECK(target_speed_for_inward_drift(-2.0, 0.02, 0.001) == approx(0.001));
-  const double target_speed = target_speed_for_inward_drift(-2.0, 0.02, 0.01);
-  CHECK(target_speed == approx(0.005));
+  const double target_speed = target_speed_for_inward_drift(-2.0, 0.02, 0.1);
+  CHECK(target_speed == approx(0.01 * sqrt(M_PI)));
   CHECK(target_speed > 0.0);
-  CHECK(target_speed_for_inward_drift(-0.5, 0.02, 0.1) == approx(0.02));
+  CHECK(target_speed_for_inward_drift(-0.5, 0.02, 0.1) ==
+        approx(0.04 * sqrt(M_PI)));
   CHECK(target_speed_for_inward_drift(-2.0, 0.0, 0.005) == 0.0);
   CHECK(target_speed_for_inward_drift(-2.0, 0.02, 0.0) == 0.0);
+
+  // Converting the target back to characteristic speed must consume half
+  // the available 0.02 margin, including the spherical-harmonic normalization.
+  const double Y00 = 1.0 / sqrt(4.0 * M_PI);
+  CHECK(target_speed * Y00 * 2.0 == approx(0.01));
 
   // With no gap-tracking error, inward drift must supply a positive control
   // error to increase the size-map coefficient and move the boundary inward.

@@ -165,12 +165,17 @@ double target_speed_for_inward_drift(
     const double min_char_speed, const double inward_drift_velocity) {
   // The target speed must be positive to increase DeltaR. The normal points
   // into the hole, so avg_distorted_normal_dot_unit_coord_vector is negative.
-  // Negate the ratio to obtain a positive limit for positive min_char_speed,
-  // then cap the drift by the configured velocity and the char-speed margin.
+  // Include Y00 to convert a change in the size-map coefficient's time
+  // derivative into a change in characteristic speed. This positive factor
+  // is MultFac in SpEC's ComputeTargetSpeedForState3.
+  const double Y00 = 0.25 * M_2_SQRTPI;
+  const double char_speed_factor =
+      -Y00 * avg_distorted_normal_dot_unit_coord_vector;
+  // Limit the characteristic-speed change to half the available margin,
+  // and cap the drift by the configured velocity.
   constexpr double fudge = 0.5;
-  return std::min(
-      inward_drift_velocity,
-      -fudge * min_char_speed / avg_distorted_normal_dot_unit_coord_vector);
+  return std::min(inward_drift_velocity,
+                  fudge * min_char_speed / char_speed_factor);
 }
 
 bool should_transition_from_state_delta_r_to_inward_drift(
