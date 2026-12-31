@@ -151,9 +151,9 @@ std::string DeltaRDriftInward::update(
 
 double DeltaRDriftInward::control_error(
     const Info& info, const ControlErrorArgs& control_error_args) const {
-  // We increase the control error by the target speed, so as to make
-  // control_error_delta_r more negative, which gives a negative velocity
-  // to delta_r (i.e. a positive velocity to the excision boundary).
+  // Driving this error to zero makes control_error_delta_r negative,
+  // increasing the size-map coefficient's time derivative. This moves the
+  // excision boundary inward and increases its separation from the horizon.
   return control_error_args.control_error_delta_r + info.target_char_speed;
 }
 
@@ -163,23 +163,14 @@ PUP::able::PUP_ID DeltaRDriftInward::my_PUP_ID = 0;  // NOLINT
 double target_speed_for_inward_drift(
     const double avg_distorted_normal_dot_unit_coord_vector,
     const double min_char_speed, const double inward_drift_velocity) {
-  // TargetSpeed should be > 0 (we want DeltaR to increase).  And
-  // TargetSpeed must be <
-  // min_char_speed/avg_distorted_normal_dot_unit_coord_vector, because
-  // going into DriftInward will make min_char_speed decrease by
-  // TargetSpeed*avg_distorted_normal_dot_unit_coord_vector. The time
-  // it takes v to cross zero (assuming v decreases linearly, only a
-  // rough approximation) is
-  // Tau*min_char_speed/avg_distorted_normal_dot_unit_coord_vector*TargetSpeed,
-  // where Tau is the damping timescale.  Therefore choosing
-  // TargetSpeed < fudge *
-  // min_char_speed/avg_distorted_normal_dot_unit_coord_vector should make
-  // v decrease only by a factor of fudge, and it should make the
-  // crossing time fudge*Tau.
+  // The target speed must be positive to increase DeltaR. The normal points
+  // into the hole, so avg_distorted_normal_dot_unit_coord_vector is negative.
+  // Negate the ratio to obtain a positive limit for positive min_char_speed,
+  // then cap the drift by the configured velocity and the char-speed margin.
   constexpr double fudge = 0.5;
   return std::min(
       inward_drift_velocity,
-      fudge * min_char_speed / avg_distorted_normal_dot_unit_coord_vector);
+      -fudge * min_char_speed / avg_distorted_normal_dot_unit_coord_vector);
 }
 
 bool should_transition_from_state_delta_r_to_inward_drift(

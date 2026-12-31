@@ -36,7 +36,8 @@ struct TestParams {
   // Recall that horizon_00 is a Spherepack coefficient and not a raw
   // spherical harmonic coefficient.
   double horizon_00{4.02 * sqrt(2.0)};
-  double avg_distorted_normal_dot_unit_coord_vector{1.0};
+  // The excision-boundary normal points into the hole.
+  double avg_distorted_normal_dot_unit_coord_vector{-1.0};
   // Defaults are values for quantities that we will vary so that the
   // logic makes different decisions.
   double damping_time{0.1};
@@ -219,7 +220,7 @@ void test_transition_to_delta_r_inward(
   do_test<InitialState, control_system::size::States::DeltaRDriftInward>(
       test_params, true, suggested_time_scale,
       std::min(test_params.inward_drift_velocity.value(),
-               0.5 * test_params.min_char_speed /
+               -0.5 * test_params.min_char_speed /
                    test_params.avg_distorted_normal_dot_unit_coord_vector));
 
   // Now 4 above is false, even though 1,2,3,5 are true. So stay in State
@@ -242,7 +243,7 @@ void test_transition_to_delta_r_inward(
   do_test<InitialState, control_system::size::States::DeltaRDriftInward>(
       test_params, true, suggested_time_scale,
       std::min(test_params.inward_drift_velocity.value(),
-               0.5 * test_params.min_char_speed /
+               -0.5 * test_params.min_char_speed /
                    test_params.avg_distorted_normal_dot_unit_coord_vector));
 }
 
@@ -386,7 +387,7 @@ void test_size_control_update() {
           control_system::size::States::DeltaRDriftInward>(
       test_params, true, std::nullopt,
       std::min(test_params.inward_drift_velocity.value(),
-               0.5 * test_params.min_char_speed /
+               -0.5 * test_params.min_char_speed /
                    test_params.avg_distorted_normal_dot_unit_coord_vector));
 
   // Should stay in state DeltaR if either CharSpeed or DeltaR
@@ -871,7 +872,7 @@ void test_size_control_update() {
           control_system::size::States::DeltaRDriftInward>(
       test_params, false, 0.99 * test_params.damping_time,
       std::min(test_params.inward_drift_velocity.value(),
-               0.5 * test_params.min_char_speed /
+               -0.5 * test_params.min_char_speed /
                    test_params.avg_distorted_normal_dot_unit_coord_vector));
   test_params.damping_time = 0.1;
 
@@ -1051,6 +1052,29 @@ void test_size_control_update() {
       test_params, true, std::nullopt, test_params.original_target_char_speed);
 }
 
+void test_inward_drift_target() {
+  using control_system::size::States::target_speed_for_inward_drift;
+
+  // Use the negative normal factor supplied by the excision geometry.
+  // Exercise both the configured velocity cap and the char-speed cap.
+  CHECK(target_speed_for_inward_drift(-2.0, 0.02, 0.001) == approx(0.001));
+  const double target_speed = target_speed_for_inward_drift(-2.0, 0.02, 0.01);
+  CHECK(target_speed == approx(0.005));
+  CHECK(target_speed > 0.0);
+  CHECK(target_speed_for_inward_drift(-0.5, 0.02, 0.1) == approx(0.02));
+  CHECK(target_speed_for_inward_drift(-2.0, 0.0, 0.005) == 0.0);
+  CHECK(target_speed_for_inward_drift(-2.0, 0.02, 0.0) == 0.0);
+
+  // With no gap-tracking error, inward drift must supply a positive control
+  // error to increase the size-map coefficient and move the boundary inward.
+  control_system::size::Info info{};
+  info.target_char_speed = target_speed;
+  const control_system::size::ControlErrorArgs args{0.02, 0.0, std::nullopt,
+                                                    -2.0, 0.0};
+  CHECK(control_system::size::States::DeltaRDriftInward{}.control_error(
+            info, args) > 0.0);
+}
+
 void test_size_control_error() {
   // This is a very rudimentary test.  It just computes
   // the same thing as the thing it is testing, but coded differently.
@@ -1117,6 +1141,7 @@ void test_name_and_number() {
 
 SPECTRE_TEST_CASE("Unit.ControlSystem.SizeControlStates", "[Domain][Unit]") {
   control_system::size::register_derived_with_charm();
+  test_inward_drift_target();
   test_size_control_update();
   test_size_control_error();
   test_clone_and_serialization<control_system::size::States::Initial>();
